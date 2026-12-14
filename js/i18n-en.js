@@ -44,6 +44,9 @@ export const EN = {
   '컴퓨터 벽': 'Computer wall',
   '컴퓨터 뒤 가벽': 'Partition behind the computers',
   '서문 벽': 'Foreword wall',
+  '반투명 2 · 막음 벽 포함': 'Translucent 2 · with infill',
+  '흰 벽': 'White wall',
+  'Wall E · 보조 테이블 포함': 'Wall E · with side tables',
   '커튼 선에서 시작 · 컴퓨터 벽 끝에 맞춤': 'From the curtain line, flush with the computer wall end',
   'ㄱ자(L자) 구조 — 화이트월(Wall 01)에서 90도 꺾여 반투명벽 두 장(Wall 02·03)이 통로를 사이에 두고 같은 직선으로 이어짐':
     'L-shaped layout — the white wall (Wall 01) turns 90° into two translucent walls (Wall 02 · 03) on one line, separated by a passage.',

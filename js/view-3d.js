@@ -8,6 +8,8 @@ import { loadWallImage } from './wall-image.js';
 import { buildDimensions, buildFlow, buildSite, buildColumns, buildExitZones } from './site-extras.js';
 import { tableSettings, bookTableZs } from './table-settings.js';
 import { RealRender } from './render-pt.js';
+import { getOffset, SNAP_MM } from './wall-positions.js';
+import { VIEW_ONLY } from './share.js';
 
 const MM2M = 0.001;
 // 반투명 벽 뒷면의 A0 액자 이미지(왼쪽 → 오른쪽, 왼쪽 외벽 쪽에서 볼 때).
@@ -112,6 +114,7 @@ export class PosterWall3D {
     window.addEventListener('resize', () => this._resize());
     this._tween = null;
     this.realRender = new RealRender(this); // "렌더" 버튼 — 실사 경로 추적 렌더
+    if (!VIEW_ONLY) this._initWallDrag();
     this._animate();
   }
 
@@ -142,6 +145,7 @@ export class PosterWall3D {
     const body = new THREE.Mesh(new THREE.BoxGeometry(len, h, t), white);
     body.position.set(cx, h / 2, cz);
     body.castShadow = true; body.receiveShadow = true;
+    body.userData.movable = 'wallE';
     g.add(body);
 
     // v2: Wall D — Wall03 끝에서 90도 꺾여 전면 창 쪽(+X)으로 뻗는 흰 벽(기본 3,000 × 2,500 × 100mm).
@@ -152,7 +156,9 @@ export class PosterWall3D {
       const x0 = w3.origin.x / 1000, zEnd = (w3.origin.z + w3.lengthMM) / 1000;
       const face = 0.04; // Wall03 패널 두께(80mm)의 절반 — Wall D를 패널 앞면에 딱 붙인다(패널을 뚫지 않게)
       const wallD = new THREE.Mesh(new THREE.BoxGeometry(dLen, dH, dT), white);
-      wallD.position.set(x0 + face + dLen / 2, dH / 2, WALL_D.zMM / 1000 + dT / 2); // 기둥 윗면에 맞춰 기둥 옆면까지
+      const oD = getOffset('wallD');
+      wallD.position.set(x0 + face + dLen / 2 + oD.dx / 1000, dH / 2, (WALL_D.zMM + oD.dz) / 1000 + dT / 2); // 기둥 윗면에 맞춰 기둥 옆면까지(+ 옮긴 양)
+      wallD.userData.movable = 'wallD';
       wallD.castShadow = true; wallD.receiveShadow = true;
       g.add(wallD);
 
@@ -170,6 +176,7 @@ export class PosterWall3D {
         fill.rotation.y = w3.rotationY; // Wall03과 같은 방향(로컬 X = 월드 +Z)
         fill.position.set(x0, fH / 2, zEnd + fillLen / 2);
         fill.castShadow = true; fill.receiveShadow = true;
+        fill.userData.movable = 'wall03'; // Wall03을 끌면 함께 움직인다
         g.add(fill);
       }
     }
@@ -197,6 +204,95 @@ export class PosterWall3D {
   }
 
   setTablesVisible(v) { if (this.tablesGroup) this.tablesGroup.visible = v; }
+
+  // ---------------------------------------------------------------- 탑뷰에서 벽 끌어 옮기기
+  // 위에서 내려다볼 때(탑뷰, 수직에서 약 20° 안)만 벽을 잡을 수 있다 — 다른 시점에서는 지금처럼 화면 회전만 한다.
+  // 벽이 위에서 보면 아주 얇아서, 벽 둘레 300mm 안을 누르면 잡히게 한다. 끄는 동안은 100mm 단위로 붙고,
+  // 손을 떼면 onMove(id, dx, dz)로 옮긴 양(mm)을 넘겨 app.js가 저장하고 전체를 다시 짓는다.
+  _movableObjects(id) {
+    const out = [];
+    const want = id === 'wallE' ? ['wallE', 'preface'] : [id]; // 서문 벽은 컴퓨터 벽에 붙어 함께 움직인다
+    (this._wallMeshes || []).forEach((g) => { if (want.includes(g.userData.movable)) out.push(g); });
+    if (this.introGroup) this.introGroup.children.forEach((o) => { if (want.includes(o.userData.movable)) out.push(o); });
+    return out;
+  }
+
+  _movableBoxes() {
+    const boxes = new Map();
+    const add = (o) => {
+      const id = o.userData.movable;
+      const b = new THREE.Box3().setFromObject(o);
+      boxes.set(id, boxes.has(id) ? boxes.get(id).union(b) : b);
+    };
+    (this._wallMeshes || []).forEach(add);
+    if (this.introGroup) this.introGroup.children.forEach((o) => { if (o.userData.movable) add(o); });
+    return boxes;
+  }
+
+  _isTopView() {
+    const d = this.camera.position.clone().sub(this.controls.target);
+    return d.y > 0 && Math.hypot(d.x, d.z) / d.y < 0.36;
+  }
+
+  _initWallDrag() {
+    const el = this.renderer.domElement;
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+    const floorPoint = (e) => {
+      const r = el.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, this.camera);
+      return ray.ray.intersectPlane(floor, hit) ? hit.clone() : null;
+    };
+    const PAD = 0.3;
+    const pickId = (p) => {
+      let best = null, bestArea = Infinity;
+      this._movableBoxes().forEach((b, id) => {
+        if (p.x < b.min.x - PAD || p.x > b.max.x + PAD || p.z < b.min.z - PAD || p.z > b.max.z + PAD) return;
+        const area = (b.max.x - b.min.x + 2 * PAD) * (b.max.z - b.min.z + 2 * PAD);
+        if (area < bestArea) { bestArea = area; best = id; }
+      });
+      return best;
+    };
+    const snap = (m) => Math.round((m * 1000) / SNAP_MM) * SNAP_MM;
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !this._isTopView() || this.realRender.active) return;
+      const p = floorPoint(e); if (!p) return;
+      const id = pickId(p); if (!id) return;
+      const objs = this._movableObjects(id);
+      this._drag = { id, start: p, objs, orig: objs.map((o) => o.position.clone()), dx: 0, dz: 0 };
+      this.controls.enabled = false;
+      el.setPointerCapture(e.pointerId);
+      el.style.cursor = 'grabbing';
+      e.stopImmediatePropagation(); e.preventDefault(); // 화면 회전(OrbitControls)이 같이 시작되지 않게
+    }, true);
+
+    el.addEventListener('pointermove', (e) => {
+      const d = this._drag;
+      if (!d) {
+        if (e.buttons || !this._isTopView() || this.realRender.active) { if (el.style.cursor === 'move') el.style.cursor = ''; return; }
+        const p = floorPoint(e);
+        el.style.cursor = p && pickId(p) ? 'move' : '';
+        return;
+      }
+      const p = floorPoint(e); if (!p) return;
+      d.dx = snap(p.x - d.start.x); d.dz = snap(p.z - d.start.z);
+      d.objs.forEach((o, i) => o.position.set(d.orig[i].x + d.dx / 1000, d.orig[i].y, d.orig[i].z + d.dz / 1000));
+      if (this.onDragMove) this.onDragMove(d.id, d.dx, d.dz);
+    });
+
+    const end = (e) => {
+      const d = this._drag; if (!d) return;
+      this._drag = null;
+      this.controls.enabled = true;
+      el.style.cursor = '';
+      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      if ((d.dx || d.dz) && this.onMove) this.onMove(d.id, d.dx, d.dz);
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
 
   // 벽 높이가 바뀌면 치수선만 다시 긋는다(벽·포스터는 app.js가 setWalls/setPosters로 다시 짓는다).
   rebuildDimensions() {
@@ -598,21 +694,25 @@ export class PosterWall3D {
     const sideLen = ts.sideLen * MM2M, sideCount = 4, sideGap = ts.sideGap * MM2M, sideDepth = ts.sideDep * MM2M; // 보조(아이맥) 테이블 기본 1,000mm, 테이블 사이 900mm
     const introH = ts.introH * MM2M, introT = 0.1, introGap = 0.15;
     // 소개 벽의 뒷면(하단 외벽 쪽)을 하단 기둥이 끝나는 선(벽에서 1,310mm)에 맞춘다.
-    const introFaceZ = ROOM_DEPTH_MM / 1000 - 1.31;
+    // 컴퓨터 벽(Wall E)을 옮기면(wall-positions.js) 보조 테이블·아이맥·서문 벽이 함께 따라간다.
+    const oE = getOffset('wallE'), oP = getOffset('preface');
+    const introCx = tableCx + oE.dx / 1000;
+    const introFaceZ = ROOM_DEPTH_MM / 1000 - 1.31 + oE.dz / 1000;
     const sideZ = introFaceZ - introT - introGap - sideDepth / 2;
-    this._buildIntroWall(tableCx, introFaceZ - introT / 2, ts.introLen * MM2M, introH, introT);
+    this._buildIntroWall(introCx, introFaceZ - introT / 2, ts.introLen * MM2M, introH, introT);
     // 서문 벽: 소개 벽의 입구 쪽 끝(+X)에서 90도로 꺾여 전시장 안(-Z)으로 들어온다. 글은 입구 쪽 면(+X)에 올린다.
     // 바깥 면을 소개 벽의 끝점에 딱 맞춘다(끝 밖으로 튀어나오지 않음). 벽은 하단 외벽 쪽 검은 커튼 선
     // (벽에서 700mm)에서 시작해 전시장 안으로 들어오고, 길이를 바꾸면 커튼 쪽 끝은 그대로, 안쪽 끝만 움직인다.
     {
       const pLen = ts.prefaceLen * MM2M, pH = ts.prefaceH * MM2M;
-      const pStart = ROOM_DEPTH_MM / 1000 - 0.7; // 커튼 선(site-extras.js의 midOff와 같은 값)
+      const pStart = ROOM_DEPTH_MM / 1000 - 0.7 + (oE.dz + oP.dz) / 1000; // 커튼 선(site-extras.js의 midOff와 같은 값) + 옮긴 양
       const preface = new THREE.Mesh(
         new THREE.BoxGeometry(introT, pH, pLen),
         new THREE.MeshStandardMaterial({ color: 0xf4f3ef, roughness: 0.9 })
       );
-      preface.position.set(tableCx + ts.introLen * MM2M / 2 - introT / 2, pH / 2, pStart - pLen / 2);
+      preface.position.set(introCx + ts.introLen * MM2M / 2 - introT / 2 + oP.dx / 1000, pH / 2, pStart - pLen / 2);
       preface.castShadow = true; preface.receiveShadow = true;
+      preface.userData.movable = 'preface';
       this.introGroup.add(preface);
       // 입구 쪽 면(+X)에 타이틀과 전시 개요를 올린다. 평면을 +90도 돌리면 왼쪽 끝이 커튼(+Z) 쪽이 된다.
       const faceLen = pLen;
@@ -622,11 +722,12 @@ export class PosterWall3D {
         new THREE.MeshStandardMaterial({ map: this._forewordTex || (this._forewordTex = loadTex('textures/foreword-wall.jpg')), roughness: 0.9 })
       );
       text.rotation.y = Math.PI / 2;
+      text.userData.movable = 'preface';
       text.position.set(preface.position.x + introT / 2 + 0.002, pH / 2, preface.position.z);
       this.introGroup.add(text);
     }
     const sideStep = sideLen + sideGap;
-    const sideX0 = tableCx - (sideCount * sideLen + (sideCount - 1) * sideGap) / 2; // 도록 테이블 중심에 맞춰 가운데 정렬
+    const sideX0 = introCx - (sideCount * sideLen + (sideCount - 1) * sideGap) / 2; // 컴퓨터 벽 가운데에 맞춰 정렬(기본은 도록 테이블 중심)
     const sideRuns = Array.from({ length: sideCount }, (_, i) => {
       const x1 = sideX0 + i * sideStep;
       return { x1, x2: x1 + sideLen, z: sideZ, depth: sideDepth };
@@ -848,6 +949,7 @@ export class PosterWall3D {
       if (BACK_FRAMES[wall.id]) this._buildBackFrames(group, BACK_FRAMES[wall.id], Lm, depth, BACK_FRAME_ANCHOR[wall.id]);
 
       this.scene.add(group);
+      group.userData.movable = wall.id;
       this._wallMeshes.push(group);
     });
   }

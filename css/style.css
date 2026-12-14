@@ -217,3 +217,7 @@ body.view-only .toggle-row:has(input:checked) { border-color: var(--accent-2); c
 .render-hud-actions .action-btn { margin-bottom: 0; padding: 8px; font-size: 11.5px; }
 .action-btn:disabled { opacity: .45; cursor: default; }
 #btn-render.rendering { background: var(--panel-2); border-color: var(--accent); color: var(--accent); }
+
+/* WALL POSITION — 옮긴 벽은 이름을 강조색으로 */
+#wall-pos-table .pos-head { color: var(--text-dim); font-size: 10px; }
+#wall-pos-table tr.moved td:first-child { color: var(--accent, #ff6a3d); }

@@ -6,8 +6,11 @@
 // ============================================================================
 import { WALLS, ROOM_HEIGHT_MM, ROOM_WIDTH_MM, ROOM_DEPTH_MM, GAP_BETWEEN_TRANSLUCENT_MM } from './constants.js';
 import { VIEW_ONLY, VIEW_PARAMS } from './share.js';
+import { getOffset } from './wall-positions.js';
 
 const [W1, W2, W3] = WALLS;
+// 옮기기 전 기본 시작점(코너). 실제 위치 = 기본 위치 + 사용자가 옮긴 양(wall-positions.js).
+const BASE1 = { ...W1.origin }, BASE2 = { ...W2.origin };
 const MIN_LEN = 1000;
 export const WALL_HEIGHT_LIMITS = [1000, ROOM_HEIGHT_MM]; // 층고(5m)를 넘을 수 없다
 export const WALL_GAP_LIMITS = [0, 5000];
@@ -20,9 +23,18 @@ let gapMM = GAP_BETWEEN_TRANSLUCENT_MM;
 const num = (value, fallback) => { const n = Math.round(Number(value)); return Number.isFinite(n) ? n : fallback; };
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 // Wall02 + 통로 + Wall03이 코너에서 하단 외벽까지(방 깊이)를 넘지 않게 한다.
-const legRoom = () => ROOM_DEPTH_MM - W1.origin.z;
+const legRoom = () => ROOM_DEPTH_MM - BASE1.z;
 
-function place() { W3.origin.z = W2.origin.z + W2.lengthMM + gapMM; }
+// 벽 시작점을 다시 잡는다 — 기본 자리(Wall03은 Wall02 끝 + 통로) + 옮긴 양.
+export function place() {
+  const o1 = getOffset('wall01'), o2 = getOffset('wall02'), o3 = getOffset('wall03');
+  W1.origin.x = BASE1.x + o1.dx; W1.origin.z = BASE1.z + o1.dz;
+  W2.origin.x = BASE2.x + o2.dx; W2.origin.z = BASE2.z + o2.dz;
+  W3.origin.x = BASE2.x + o3.dx; W3.origin.z = BASE2.z + W2.lengthMM + gapMM + o3.dz;
+}
+
+// 도록 테이블이 기준으로 삼는 Wall02·03 사이 문(통로 가운데)의 z — 벽을 옮겨도 테이블은 기본 자리 기준을 지킨다.
+export function baseDoorZMM() { return BASE2.z + W2.lengthMM + gapMM / 2; }
 
 function save() {
   if (VIEW_ONLY) return; // 보기 전용 링크에서는 저장하지 않는다
@@ -44,7 +56,7 @@ export function setWallHeight(id, value) {
 export function setWallLength(id, value) {
   const wall = WALLS.find((w) => w.id === id);
   const max = wall === W1
-    ? ROOM_WIDTH_MM - W1.origin.x                                   // 전면 창까지
+    ? ROOM_WIDTH_MM - BASE1.x                                   // 전면 창까지
     : legRoom() - gapMM - (wall === W2 ? W3 : W2).lengthMM;          // 하단 외벽까지
   wall.lengthMM = clamp(num(value, wall.lengthMM), MIN_LEN, Math.max(MIN_LEN, max));
   place();
@@ -74,9 +86,10 @@ try {
   const lens = WALLS.map((w) => clamp(num(l[w.id], w.lengthMM), MIN_LEN, ROOM_WIDTH_MM));
   const gap = clamp(num(l.gap, gapMM), ...WALL_GAP_LIMITS);
   // 저장값이 방을 벗어나면(직접 고친 경우 등) 통째로 버리고 기본값을 쓴다.
-  if (lens[0] <= ROOM_WIDTH_MM - W1.origin.x && lens[1] + gap + lens[2] <= legRoom()) {
+  if (lens[0] <= ROOM_WIDTH_MM - BASE1.x && lens[1] + gap + lens[2] <= legRoom()) {
     WALLS.forEach((w, i) => { w.lengthMM = lens[i]; });
     gapMM = gap;
     place();
   }
 } catch (e) { /* 저장값이 깨졌으면 기본값 */ }
+place(); // 옮긴 위치 반영

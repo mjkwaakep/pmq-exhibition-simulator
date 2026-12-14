@@ -1,11 +1,12 @@
-import { WALLS, POSTER_SIZES, ROOM_WIDTH_MM, ROOM_DEPTH_MM } from './constants.js';
+import { WALLS, POSTER_SIZES, ROOM_WIDTH_MM, ROOM_DEPTH_MM, WALL_D } from './constants.js';
 import { buildLayout, countsSummary, autoFillWallCounts } from './pack.js';
 import { renderLayoutView } from './view-layout.js';
 import { PosterWall3D } from './view-3d.js';
 import { tableSettings, TABLE_LIMITS, setTableValue, resetTableSettings, bookTableZs } from './table-settings.js';
 import { VIEW_ONLY, VIEW_PARAMS, makeViewLink } from './share.js';
 import { translateToEnglish } from './i18n-en.js';
-import { WALL_HEIGHT_LIMITS, getWallGap, setWallHeight, setWallLength, setWallGap, resetWallSizes } from './wall-settings.js';
+import { WALL_HEIGHT_LIMITS, getWallGap, setWallHeight, setWallLength, setWallGap, resetWallSizes, place } from './wall-settings.js';
+import { MOVABLE, getOffset, getOffsets, setOffset, resetOffsets } from './wall-positions.js';
 
 const state = {
   pool: [],
@@ -62,6 +63,9 @@ function ensureThree() {
   three = new PosterWall3D(document.getElementById('three-canvas'));
   three.setCeilingLightsVisible(document.getElementById('toggle-lights').checked); // 기본은 꺼짐
   three.goTo('outside'); // 처음 열면 밖에서 창문 그래픽을 보는 뷰
+  // 탑뷰에서 벽을 끄는 동안 사이드바 숫자를 따라 바꾸고, 놓으면 저장한 뒤 전체를 다시 짓는다.
+  three.onDragMove = (id, dx, dz) => showWallPositions(id, dx, dz);
+  three.onMove = (id, dx, dz) => moveWallBy(id, dx, dz);
 }
 
 // ---------------- Per-wall poster-count panel ----------------
@@ -305,9 +309,12 @@ function wireWallSizes() {
     document.getElementById('wall-total').textContent = fmt(WALLS.reduce((s, w) => s + w.lengthMM, 0) + getWallGap());
     document.getElementById('space-wall01-window').textContent = fmt(ROOM_WIDTH_MM - w1.origin.x - w1.lengthMM);
     document.getElementById('space-wall03-bottom').textContent = fmt(ROOM_DEPTH_MM - w3.origin.z - w3.lengthMM);
+    document.getElementById('space-wall01-left').textContent = fmt(w1.origin.x);
+    document.getElementById('space-wall01-top').textContent = fmt(w1.origin.z);
+    showWallPositions();
   };
   // 도록 테이블은 Wall02·03 사이 문을 기준으로 놓이므로 벽 크기가 바뀌면 테이블·동선도 다시 짓는다.
-  const apply = () => { sync(); updateSpaceRows(); recompute(); if (three) three.rebuildTables(); };
+  const apply = refreshWalls = () => { sync(); updateSpaceRows(); recompute(); if (three) three.rebuildTables(); };
   heights.forEach((input) => {
     [input.min, input.max] = WALL_HEIGHT_LIMITS;
     input.addEventListener('change', () => { setWallHeight(input.dataset.wallHeight, input.value); apply(); });
@@ -324,6 +331,58 @@ function wireWallSizes() {
     if (three) three.rebuildTables();
   });
   sync();
+}
+
+// ---------------- WALL POSITION — 벽 시작점(mm). 탑뷰 드래그와 같은 값(wall-positions.js의 옮긴 양)을 쓴다.
+let refreshWalls = () => {};
+
+// 벽 시작점 — X는 왼쪽 외벽에서, Z는 상단 외벽에서(mm). view-3d.js가 벽을 놓는 자리와 같은 계산.
+function wallStart(id) {
+  const ts = tableSettings, oE = getOffset('wallE'), oP = getOffset('preface');
+  if (id === 'wallD') { const o = getOffset('wallD'); return { x: WALLS[2].origin.x + 40 + o.dx, z: WALL_D.zMM + o.dz }; } // Wall03 앞면에서 시작, 윗면
+  if (id === 'wallE') return { x: 20000 - ts.introLen / 2 + oE.dx, z: ROOM_DEPTH_MM - 1310 + oE.dz };                      // 왼쪽 끝, 뒷면
+  if (id === 'preface') return { x: 20000 + ts.introLen / 2 + oE.dx + oP.dx, z: ROOM_DEPTH_MM - 700 + oE.dz + oP.dz };     // 입구 쪽 면, 커튼 쪽 끝
+  const w = WALLS.find((v) => v.id === id);
+  return { x: w.origin.x, z: w.origin.z };                                                                                 // 시작점(코너 쪽 끝)
+}
+
+// 끄는 중이면(dragId) 그 벽(컴퓨터 벽이면 서문 벽도) 숫자에 아직 저장하지 않은 이동량을 더해 보여 준다.
+function showWallPositions(dragId, dx = 0, dz = 0) {
+  document.querySelectorAll('#wall-pos-table tr[data-pos]').forEach((row) => {
+    const id = row.dataset.pos, p = wallStart(id);
+    const live = dragId && (id === dragId || (dragId === 'wallE' && id === 'preface'));
+    row.querySelector('[data-axis="x"]').value = p.x + (live ? dx : 0);
+    row.querySelector('[data-axis="z"]').value = p.z + (live ? dz : 0);
+    row.classList.toggle('moved', !!getOffsets()[id]);
+  });
+}
+
+function moveWallBy(id, dx, dz) {
+  const o = getOffset(id), p = wallStart(id);
+  // 시작점이 전시장 밖으로 나가지 않게 막는다.
+  const cx = Math.min(ROOM_WIDTH_MM, Math.max(0, p.x + dx)) - p.x, cz = Math.min(ROOM_DEPTH_MM, Math.max(0, p.z + dz)) - p.z;
+  setOffset(id, o.dx + cx, o.dz + cz);
+  place();
+  refreshWalls();
+}
+
+function wireWallPositions() {
+  const table = document.getElementById('wall-pos-table');
+  table.innerHTML = '<tr><td></td><td class="pos-head">X &nbsp;·&nbsp; Z (mm)</td></tr>' + MOVABLE.map(({ id, label, note }) => `
+    <tr data-pos="${id}"><td>${label}${note ? ` <em>${note}</em>` : ''}</td>
+    <td><input type="number" class="tbl-input" data-axis="x" step="100" inputmode="numeric" /> , <input type="number" class="tbl-input" data-axis="z" step="100" inputmode="numeric" /></td></tr>`).join('');
+  table.querySelectorAll('tr[data-pos]').forEach((row) => {
+    const id = row.dataset.pos;
+    row.querySelectorAll('input').forEach((input) => {
+      input.addEventListener('change', () => {
+        const p = wallStart(id), v = Math.round(Number(input.value));
+        if (!Number.isFinite(v)) { showWallPositions(); return; }
+        if (input.dataset.axis === 'x') moveWallBy(id, v - p.x, 0); else moveWallBy(id, 0, v - p.z);
+      });
+    });
+  });
+  document.getElementById('btn-pos-reset').addEventListener('click', () => { resetOffsets(); place(); refreshWalls(); });
+  showWallPositions();
 }
 
 // 편집 화면: 지금 설정을 담은 보기 전용 링크를 만들어 복사한다.
@@ -345,6 +404,7 @@ function wireViewOnly() {
       h: Object.fromEntries(WALLS.map((w) => [w.id, w.heightMM])),
       l: { ...Object.fromEntries(WALLS.map((w) => [w.id, w.lengthMM])), gap: getWallGap() },
       v: document.querySelector('.ver-btn.active')?.dataset.ver,
+      p: getOffsets(), // 옮긴 벽 위치
     });
     out.value = link;
     out.hidden = false;
@@ -369,6 +429,7 @@ async function main() {
   wireSceneToggles();
   wireTableSettings();
   wireWallSizes();
+  wireWallPositions();
   updateSpaceRows();
   await loadPool();
 

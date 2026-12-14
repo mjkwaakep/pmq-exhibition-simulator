@@ -8,6 +8,7 @@
 // 세 그룹 모두 "3D 옵션" 체크박스로 켜고 끈다.
 // ============================================================================
 import * as THREE from 'three';
+import { getOffset } from './wall-positions.js';
 import { ROOM_HEIGHT_MM, ROOM_WIDTH_MM, ROOM_DEPTH_MM, WALLS, WALL_D, STANBYME, FACADE_W_MM, FACADE_H_MM, FACADE_PANES_MM, FACADE_FIN_GAP_MM } from './constants.js';
 import { tableSettings, bookTableZs } from './table-settings.js';
 
@@ -58,20 +59,21 @@ export function buildDimensions() {
   const cx = w1.origin.x / 1000, cz = w1.origin.z / 1000;
   const L1 = w1.lengthMM / 1000, h1 = w1.heightMM / 1000;
   const L2 = w2.lengthMM / 1000, L3 = w3.lengthMM / 1000, h2 = w2.heightMM / 1000;
-  const z2e = cz + L2, z3s = w3.origin.z / 1000, z3e = z3s + L3; // 통로 폭은 wall-settings.js가 Wall03 위치로 반영한다
+  const x2 = w2.origin.x / 1000, z2s = w2.origin.z / 1000, x3 = w3.origin.x / 1000; // 벽을 옮기면(wall-positions.js) Wall01과 코너가 어긋날 수 있다
+  const z2e = z2s + L2, z3s = w3.origin.z / 1000, z3e = z3s + L3; // 통로 폭은 wall-settings.js가 Wall03 위치로 반영한다
 
   // 벽
   // 벽 길이 치수에는 벽 이름을 붙인다 — 예: Wall 02 (7,000)
   const named = (name, m) => `${name} (${fmt(m)})`;
   dim([cx, h1, cz], [cx + L1, h1, cz], [0, 0.35, 0], named('Wall 01', L1));            // Wall 01 길이
   dim([cx + L1, 0, cz], [cx + L1, h1, cz], [0.45, 0, 0]);        // Wall 01 높이
-  dim([cx, h2, cz], [cx, h2, z2e], [0, 0.35, 0], named('Wall 02', L2));                // Wall 02 길이
-  if (z3s > z2e) dim([cx, h2, z2e], [cx, h2, z3s], [0, 0.35, 0]); // 통로
-  dim([cx, h2, z3s], [cx, h2, z3e], [0, 0.35, 0], named('Wall 03', L3));               // Wall 03 길이
-  dim([cx, 0, z3e], [cx, h2, z3e], [0, 0, 0.3]);                 // Wall 02·03 높이
+  dim([x2, h2, z2s], [x2, h2, z2e], [0, 0.35, 0], named('Wall 02', L2));                // Wall 02 길이
+  if (z3s > z2e && Math.abs(x3 - x2) < 0.01) dim([x2, h2, z2e], [x2, h2, z3s], [0, 0.35, 0]); // 통로(두 벽이 한 줄일 때만)
+  dim([x3, h2, z3s], [x3, h2, z3e], [0, 0.35, 0], named('Wall 03', L3));               // Wall 03 길이
+  dim([x3, 0, z3e], [x3, h2, z3e], [0, 0, 0.3]);                 // Wall 02·03 높이
   const LD = WALL_D.lengthMM / 1000, hD = WALL_D.heightMM / 1000;
-  const zD = WALL_D.zMM / 1000; dim([cx + 0.04, hD, zD], [cx + 0.04 + LD, hD, zD], [0, 0.35, 0], named('Wall D', LD));        // v2: Wall D 길이
-  if (D - z3e > 0.01) dim([cx, h2, z3e], [cx, h2, D], [0, 0.35, 0], named('Infill', D - z3e)); // Wall03 끝 ↔ 하단 외벽 막음
+  const oD = getOffset('wallD'), xD = x3 + 0.04 + oD.dx / 1000, zD = (WALL_D.zMM + oD.dz) / 1000; dim([xD, hD, zD], [xD + LD, hD, zD], [0, 0.35, 0], named('Wall D', LD));        // v2: Wall D 길이
+  if (D - z3e > 0.01) dim([x3, h2, z3e], [x3, h2, D], [0, 0.35, 0], named('Infill', D - z3e)); // Wall03 끝 ↔ 하단 외벽 막음
 
   // 도록 테이블 (view-3d.js _buildProps 와 같은 값)
   const ts = tableSettings; // 사이드바 TABLE SIZE 설정(mm)
@@ -86,10 +88,11 @@ export function buildDimensions() {
   dim([tx1, 0.03, cz], [tx1, 0.03, tz(0) - tDep / 2], [-0.6, 0, 0]);                    // Wall 01 ↔ 테이블
 
   // 보조 테이블
-  const sLen = ts.sideLen / 1000, sGap = ts.sideGap / 1000, sDep = ts.sideDep / 1000, introFaceZ = D - 1.31, introT = 0.1, introH = ts.introH / 1000;
-  const ix1 = tCx - ts.introLen / 2000, ix2 = tCx + ts.introLen / 2000; // 소개 벽
+  const sLen = ts.sideLen / 1000, sGap = ts.sideGap / 1000, sDep = ts.sideDep / 1000, introT = 0.1, introH = ts.introH / 1000;
+  const oE = getOffset('wallE'), oP = getOffset('preface'), eCx = tCx + oE.dx / 1000, introFaceZ = D - 1.31 + oE.dz / 1000; // 컴퓨터 벽 + 옮긴 양
+  const ix1 = eCx - ts.introLen / 2000, ix2 = eCx + ts.introLen / 2000; // 소개 벽
   const sZ = introFaceZ - introT - 0.15 - sDep / 2; // view-3d.js _buildProps 와 같은 값
-  const sX0 = tCx - (4 * sLen + 3 * sGap) / 2;
+  const sX0 = eCx - (4 * sLen + 3 * sGap) / 2;
   dim([sX0, tH, sZ - sDep / 2], [sX0 + sLen, tH, sZ - sDep / 2], [0, 0, -0.35]);        // 길이
   if (sGap > 0) dim([sX0 + sLen, tH, sZ - sDep / 2], [sX0 + sLen + sGap, tH, sZ - sDep / 2], [0, 0, -0.35]); // 보조 테이블 간격
   dim([sX0 + 4 * sLen + 3 * sGap, tH, sZ - sDep / 2], [sX0 + 4 * sLen + 3 * sGap, tH, sZ + sDep / 2], [0.45, 0, 0]);                // 폭
@@ -97,8 +100,8 @@ export function buildDimensions() {
   dim([ix1, introH, introFaceZ], [ix2, introH, introFaceZ], [0, 0.3, 0]);               // 소개 벽 길이
   dim([ix1, 0, introFaceZ], [ix1, introH, introFaceZ], [-0.35, 0, 0]);                  // 소개 벽 높이
   // 서문 벽(컴퓨터 벽 입구 쪽 끝에서 직각, 커튼 선에서 시작)
-  const pLen = ts.prefaceLen / 1000, pH = ts.prefaceH / 1000, pX = ix2;
-  const pS = D - 0.7;
+  const pLen = ts.prefaceLen / 1000, pH = ts.prefaceH / 1000, pX = ix2 + oP.dx / 1000;
+  const pS = D - 0.7 + (oE.dz + oP.dz) / 1000;
   dim([pX, pH, pS - pLen], [pX, pH, pS], [0, 0.3, 0]);                                  // 서문 벽 길이
   dim([pX, 0, pS - pLen], [pX, pH, pS - pLen], [0, 0, -0.35]);                          // 서문 벽 높이
   dim([tx2, 0.03, tz(3) + tDep / 2], [tx2, 0.03, sZ - sDep / 2], [1.1, 0, 0]);          // 도록 ↔ 보조 테이블

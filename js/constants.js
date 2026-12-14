@@ -63,7 +63,7 @@ export const WALLS = [
     id: 'wall02',
     name: 'Wall 02',
     shortLabel: '반투명벽 1',
-    lengthMM: 5500,                  // v2: 7,000 → 5,500
+    lengthMM: 5720,                  // v2: 7,000 → 5,720(통로를 Wall D 쪽으로 220 옮겨 두 벽의 보이는 면을 같게)
     imageLengthMM: 7000,
     heightMM: TRANSLUCENT_WALL_HEIGHT_MM,
     imageHeightMM: TRANSLUCENT_WALL_HEIGHT_MM,
@@ -84,7 +84,7 @@ export const WALLS = [
     imageHeightMM: TRANSLUCENT_WALL_HEIGHT_MM,
     material: 'translucent',
     // Wall02 끝(코너에서 7000mm)에서 통로 1400mm를 건너 이어짐
-    origin: { x: CORNER.x, z: CORNER.z + 5500 + GAP_BETWEEN_TRANSLUCENT_MM },
+    origin: { x: CORNER.x, z: CORNER.z + 5720 + GAP_BETWEEN_TRANSLUCENT_MM },
     rotationY: -Math.PI / 2,
     flip: true,
     image: null, // v2: A1 격자(a1-grid.js)로 바꿈. 예전 8,000 기준 시안은 walls/wall03.png

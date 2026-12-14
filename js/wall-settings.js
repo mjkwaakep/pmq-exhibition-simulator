@@ -17,7 +17,7 @@ export const WALL_GAP_LIMITS = [0, 5000];
 
 const DEFAULT_H = Object.fromEntries(WALLS.map((w) => [w.id, w.heightMM]));
 const DEFAULT_L = Object.fromEntries(WALLS.map((w) => [w.id, w.lengthMM]));
-const HEIGHT_KEY = 'pmq-wall-heights-v2', LENGTH_KEY = 'pmq-wall-lengths-v2'; // v2에서 벽 배치가 바뀌어 예전 저장값은 읽지 않는다
+const HEIGHT_KEY = 'pmq-wall-heights-v2', LENGTH_KEY = 'pmq-wall-lengths-v3'; // v3: 통로 위치를 옮겨(Wall02 5,720) 예전 저장값은 읽지 않는다
 let gapMM = GAP_BETWEEN_TRANSLUCENT_MM;
 
 const num = (value, fallback) => { const n = Math.round(Number(value)); return Number.isFinite(n) ? n : fallback; };

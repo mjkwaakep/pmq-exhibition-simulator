@@ -49,7 +49,7 @@ function updateA1Count(a1) {
   const fmt = (mm) => Math.round(mm).toLocaleString('en-US');
   const len = (id) => (id === 'wallD' ? WALL_D.lengthMM : WALLS.find((w) => w.id === id).lengthMM);
   const total = A1_WALL_IDS.reduce((s, id) => s + a1[id].count, 0);
-  el.innerHTML = A1_WALL_IDS.map((id) => `<tr><td>${A1_NAMES[id]} <em>${fmt(len(id))}mm · ${a1[id].perRow}장 × ${a1[id].rows}단 · 간격 ${a1[id].gap}</em></td><td>${a1[id].count}장</td></tr>`).join('')
+  el.innerHTML = A1_WALL_IDS.map((id) => `<tr><td>${A1_NAMES[id]} <em>면 ${fmt(a1[id].span)}mm · ${a1[id].perRow}장 × ${a1[id].rows}단 · 간격 ${a1[id].gap}</em></td><td>${a1[id].count}장</td></tr>`).join('')
     + `<tr class="total-row"><td>TOTAL</td><td>${total}장</td></tr>`;
 }
 

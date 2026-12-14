@@ -5,8 +5,8 @@ import { PosterWall3D } from './view-3d.js';
 import { tableSettings, TABLE_LIMITS, setTableValue, resetTableSettings, bookTableZs } from './table-settings.js';
 import { VIEW_ONLY, VIEW_PARAMS, makeViewLink } from './share.js';
 import { translateToEnglish } from './i18n-en.js';
-import { WALL_HEIGHT_LIMITS, getWallGap, setWallHeight, setWallLength, setWallGap, resetWallSizes, place } from './wall-settings.js';
-import { MOVABLE, getOffset, getOffsets, setOffset, resetOffsets, setWallDLength, resetWallDLength, getExtraSizes } from './wall-positions.js';
+import { WALL_HEIGHT_LIMITS, getWallGap, setWallHeight, setWallLength, setWallGap, resetWallSizes, place, getWallSizes, restoreWallSizes } from './wall-settings.js';
+import { MOVABLE, getOffset, getOffsets, setOffset, resetOffsets, replaceOffsets, setWallDLength, resetWallDLength, getExtraSizes } from './wall-positions.js';
 
 const state = {
   pool: [],
@@ -67,11 +67,12 @@ function ensureThree() {
   three.onDragMove = (id, dx, dz) => showWallPositions(id, dx, dz);
   three.onMove = (id, dx, dz) => moveWallBy(id, dx, dz);
   three.getItems = selectableItems;
+  three.onBeforeChange = recordUndo;
   three.onResized = () => { place(); syncTableInputs(); refreshWalls(); };
 }
 
 // ---------------- 탑뷰에서 고르고 크기 바꾸기 — 벽·테이블의 바닥 윤곽(mm)과 가장자리 손잡이.
-// rect = [x1, x2, z1, z2](mm). 손잡이 edge는 rect에서 움직이는 변(0 x1, 1 x2, 2 z1, 3 z2), sym이면 맞은편 변도
+// rect = [x1, x2, z1, z2](mm), top = 윗면 높이(mm) — 윤곽선·손잡이를 그 높이에 그려 물체 위에 딱 얹힌다. 손잡이 edge는 rect에서 움직이는 변(0 x1, 1 x2, 2 z1, 3 z2), sym이면 맞은편 변도
 // 반대로 같이 움직인다(가운데 기준으로 놓이는 테이블). apply(d)는 손잡이를 d(mm)만큼 끌었을 때 설정을 바꾼다.
 // 벽은 반대쪽 끝이 제자리에 있도록 위치(옮긴 양)를 함께 고친다.
 const cm = (mm) => Math.round(mm / 10).toLocaleString('en-US');
@@ -87,7 +88,7 @@ function selectableItems() {
   [w1, w2, w3].forEach((w) => {
     const L = w.lengthMM, { x, z } = w.origin, alongX = w === w1;
     items.push({
-      id: w.id, label: w.name, movable: true, size: `${cm(L)} × ${cm(w.heightMM)} cm`,
+      id: w.id, label: w.name, movable: true, top: w.heightMM, size: `${cm(L)} × ${cm(w.heightMM)} cm`,
       rect: alongX ? [x, x + L, z - 40, z + 40] : [x - 40, x + 40, z, z + L],
       handles: [
         { edge: alongX ? 0 : 2, apply: (d) => resizeWall(w, L - d, true) },
@@ -98,7 +99,7 @@ function selectableItems() {
   { // Wall D
     const o = getOffset('wallD'), L = WALL_D.lengthMM, x = w3.origin.x + 40 + o.dx, z = WALL_D.zMM + o.dz;
     items.push({
-      id: 'wallD', label: 'Wall D', movable: true, size: `${cm(L)} × ${cm(WALL_D.heightMM)} cm`, rect: [x, x + L, z, z + WALL_D.thickMM],
+      id: 'wallD', label: 'Wall D', movable: true, top: WALL_D.heightMM, size: `${cm(L)} × ${cm(WALL_D.heightMM)} cm`, rect: [x, x + L, z, z + WALL_D.thickMM],
       handles: [
         { edge: 0, apply: (d) => { const got = setWallDLength(L - d), oo = getOffset('wallD'); setOffset('wallD', oo.dx + (L - got), oo.dz); } },
         { edge: 1, apply: (d) => setWallDLength(L + d) },
@@ -111,14 +112,14 @@ function selectableItems() {
     const L = ts.introLen;
     const resize = (newL, sign) => { const got = setTableValue('introLen', newL), o = getOffset('wallE'); setOffset('wallE', o.dx + sign * (got - L) / 2, o.dz); };
     items.push({
-      id: 'wallE', label: '컴퓨터 벽', movable: true, size: `${cm(L)} × ${cm(ts.introH)} cm`, rect: [eCx - L / 2, eCx + L / 2, face - 100, face],
+      id: 'wallE', label: '컴퓨터 벽', movable: true, top: ts.introH, size: `${cm(L)} × ${cm(ts.introH)} cm`, rect: [eCx - L / 2, eCx + L / 2, face - 100, face],
       handles: [{ edge: 0, apply: (d) => resize(L - d, -1) }, { edge: 1, apply: (d) => resize(L + d, 1) }],
     });
   }
   { // 서문 벽 — 커튼 쪽 끝(z2)에서 안쪽(z1)으로
     const L = ts.prefaceLen, x = eCx + ts.introLen / 2 + oP.dx, z2 = ROOM_DEPTH_MM - 700 + oE.dz + oP.dz;
     items.push({
-      id: 'preface', label: '서문 벽', movable: true, size: `${cm(L)} × ${cm(ts.prefaceH)} cm`, rect: [x - 100, x, z2 - L, z2],
+      id: 'preface', label: '서문 벽', movable: true, top: ts.prefaceH, size: `${cm(L)} × ${cm(ts.prefaceH)} cm`, rect: [x - 100, x, z2 - L, z2],
       handles: [
         { edge: 2, apply: (d) => setTableValue('prefaceLen', L - d) },
         { edge: 3, apply: (d) => { const got = setTableValue('prefaceLen', L + d), o = getOffset('preface'); setOffset('preface', o.dx, o.dz + (got - L)); } },
@@ -130,7 +131,7 @@ function selectableItems() {
     bookTableZs().forEach((zc, i) => {
       const z = zc * 1000;
       items.push({
-        id: `book${i}`, label: '도록 테이블', size: `${cm(L)} × ${cm(D)} cm`, rect: [20000 - L / 2, 20000 + L / 2, z - D / 2, z + D / 2],
+        id: `book${i}`, label: '도록 테이블', top: ts.topH, size: `${cm(L)} × ${cm(D)} cm`, rect: [20000 - L / 2, 20000 + L / 2, z - D / 2, z + D / 2],
         handles: [
           { edge: 0, sym: true, apply: (d) => setTableValue('bookLen', L - 2 * d) },
           { edge: 1, sym: true, apply: (d) => setTableValue('bookLen', L + 2 * d) },
@@ -146,7 +147,7 @@ function selectableItems() {
     for (let i = 0; i < 4; i++) {
       const x1 = x0 + i * (L + gap);
       items.push({
-        id: `side${i}`, label: '보조 테이블', size: `${cm(L)} × ${cm(D)} cm`, rect: [x1, x1 + L, back - D, back],
+        id: `side${i}`, label: '보조 테이블', top: ts.topH, size: `${cm(L)} × ${cm(D)} cm`, rect: [x1, x1 + L, back - D, back],
         handles: [
           { edge: 0, apply: (d) => setTableValue('sideLen', L - d) },
           { edge: 1, apply: (d) => setTableValue('sideLen', L + d) },
@@ -158,7 +159,7 @@ function selectableItems() {
   { // 리플렛 테이블(창 쪽, 가운데 기준) — 폭은 X, 길이는 Z
     const W = ts.leafWid, L = ts.leafLen, x = ROOM_WIDTH_MM - 1950, z = ROOM_DEPTH_MM / 2;
     items.push({
-      id: 'leaf', label: '리플렛 테이블', size: `${cm(L)} × ${cm(W)} cm`, rect: [x - W / 2, x + W / 2, z - L / 2, z + L / 2],
+      id: 'leaf', label: '리플렛 테이블', top: ts.topH, size: `${cm(L)} × ${cm(W)} cm`, rect: [x - W / 2, x + W / 2, z - L / 2, z + L / 2],
       handles: [
         { edge: 0, sym: true, apply: (d) => setTableValue('leafWid', W - 2 * d) },
         { edge: 1, sym: true, apply: (d) => setTableValue('leafWid', W + 2 * d) },
@@ -489,6 +490,45 @@ function wireWallPositions() {
   showWallPositions();
 }
 
+// ---------------- 되돌리기 — Ctrl+Z(맥은 Cmd+Z)로 한 단계 전, Ctrl+Shift+Z(또는 Ctrl+Y)로 다시.
+// 벽 크기·통로, 벽 위치(옮긴 양), 테이블·컴퓨터 벽·서문 벽 크기, Wall D 길이를 바꾸기 직전에 통째로 기록한다.
+// 기록하는 곳: 사이드바 숫자 칸·되돌리기 버튼, 탑뷰에서 끌어 옮기기·크기 바꾸기.
+const undoStack = [], redoStack = [];
+const UNDO_LIMIT = 100;
+const snapshot = () => JSON.stringify({ w: getWallSizes(), p: getOffsets(), t: { ...tableSettings }, d: WALL_D.lengthMM });
+function recordUndo() {
+  const s = snapshot();
+  if (undoStack[undoStack.length - 1] !== s) undoStack.push(s);
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  redoStack.length = 0;
+}
+function restoreSnapshot(json) {
+  const s = JSON.parse(json);
+  restoreWallSizes(s.w);
+  replaceOffsets(s.p);
+  Object.entries(s.t).forEach(([k, v]) => setTableValue(k, v));
+  setWallDLength(s.d);
+  place();
+  syncTableInputs();
+  refreshWalls();
+  if (three && three.refreshSelection) three.refreshSelection();
+}
+function undo() { if (!undoStack.length) return; redoStack.push(snapshot()); restoreSnapshot(undoStack.pop()); }
+function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); restoreSnapshot(redoStack.pop()); }
+
+function wireUndo() {
+  // 숫자 칸은 값이 바뀌어 적용되기 직전(캡처 단계)에, 되돌리기 버튼은 누르기 직전에 기록한다.
+  document.addEventListener('change', (e) => { if (e.target.matches('.tbl-input')) recordUndo(); }, true);
+  document.addEventListener('click', (e) => { if (e.target.closest('#btn-wall-reset, #btn-table-reset, #btn-pos-reset')) recordUndo(); }, true);
+  window.addEventListener('keydown', (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    if (e.target.matches && e.target.matches('input, textarea')) return; // 입력 중인 칸에서는 브라우저 기본 되돌리기
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+    else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+  });
+}
+
 // 편집 화면: 지금 설정을 담은 보기 전용 링크를 만들어 복사한다.
 // 보기 전용 화면: 수정 칸을 잠그고, 링크에 담긴 전시 버전을 고른다.
 function wireViewOnly() {
@@ -535,6 +575,7 @@ async function main() {
   wireTableSettings();
   wireWallSizes();
   wireWallPositions();
+  if (!VIEW_ONLY) wireUndo();
   updateSpaceRows();
   await loadPool();
 

@@ -37,6 +37,13 @@ export function setOffset(id, dx, dz) {
   save();
 }
 
+// 되돌리기(Ctrl+Z)용 — 옮긴 양을 통째로 바꾼다.
+export function replaceOffsets(src) {
+  Object.keys(offsets).forEach((k) => delete offsets[k]);
+  Object.entries(src || {}).forEach(([id, o]) => { offsets[id] = { dx: o.dx, dz: o.dz }; });
+  save();
+}
+
 export function resetOffsets() {
   Object.keys(offsets).forEach((k) => delete offsets[k]);
   save();

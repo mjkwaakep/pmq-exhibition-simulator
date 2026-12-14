@@ -44,6 +44,17 @@ function save() {
 
 export function getWallGap() { return gapMM; }
 
+// 되돌리기(Ctrl+Z)용 — 지금 벽 길이·높이·통로를 통째로 담고, 그대로 되살린다(범위 검사 없이).
+export function getWallSizes() {
+  return { h: Object.fromEntries(WALLS.map((w) => [w.id, w.heightMM])), l: Object.fromEntries(WALLS.map((w) => [w.id, w.lengthMM])), gap: gapMM };
+}
+export function restoreWallSizes({ h, l, gap }) {
+  WALLS.forEach((w) => { w.heightMM = h[w.id]; w.lengthMM = l[w.id]; });
+  gapMM = gap;
+  place();
+  save();
+}
+
 export function setWallHeight(id, value) {
   const wall = WALLS.find((w) => w.id === id);
   wall.heightMM = clamp(num(value, wall.heightMM), ...WALL_HEIGHT_LIMITS);

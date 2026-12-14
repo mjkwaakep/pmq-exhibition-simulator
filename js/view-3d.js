@@ -239,7 +239,7 @@ export class PosterWall3D {
       return ray.ray.intersectPlane(floor, hit) ? { x: hit.x * 1000, z: hit.z * 1000 } : null; // mm
     };
     const PICK_YS = [0, 0.9, 2.5];
-    const PAD = 300, GRAB = 400; // 윤곽 둘레 여유, 손잡이를 잡는 거리(mm)
+    const PAD = 300, GRAB = 250; // 윤곽 둘레 여유, 손잡이를 잡는 거리(mm)
     const items = () => (this.getItems ? this.getItems() : []);
     const selected = () => items().find((i) => i.id === this._selId) || null;
     const pickItem = (e) => {
@@ -258,8 +258,10 @@ export class PosterWall3D {
       const [x1, x2, z1, z2] = rect, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
       return [[x1, mz], [x2, mz], [mx, z1], [mx, z2]][edge];
     };
+    const topY = (it) => (it.top || 0) / 1000 + 0.02; // 물체 윗면 바로 위
     const pickHandle = (e) => {
-      const it = selected(), p = floorPoint(e, Y); if (!it || !p) return null;
+      const it = selected(); if (!it) return null;
+      const p = floorPoint(e, topY(it)); if (!p) return null;
       let best = null, bestD = GRAB;
       it.handles.forEach((h) => {
         const [hx, hz] = handlePos(it.rect, h.edge), dd = Math.hypot(p.x - hx, p.z - hz);
@@ -283,18 +285,18 @@ export class PosterWall3D {
     const lineMat = new THREE.LineBasicMaterial({ color: ACCENT, depthTest: false, transparent: true });
     const handleMat = new THREE.MeshBasicMaterial({ color: ACCENT, depthTest: false, transparent: true });
     const handleEdgeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true });
-    const Y = 3.0; // 벽(2.5m) 위
     const draw = (it, rect) => {
       sel.children.slice().forEach((c) => { sel.remove(c); if (c.geometry) c.geometry.dispose(); });
       sel.position.set(0, 0, 0);
       if (!it) return;
       const m = 60; // 윤곽선을 물체보다 60mm 밖에
       const [x1, x2, z1, z2] = rect.map((v, i) => (v + (i % 2 ? m : -m)) / 1000);
+      const Y = topY(it);
       const g = new THREE.BufferGeometry().setFromPoints([[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]].map(([x, z]) => new THREE.Vector3(x, Y, z)));
       const line = new THREE.Line(g, lineMat); line.renderOrder = 998; sel.add(line);
       it.handles.forEach((h) => {
         const [hx, hz] = handlePos(rect, h.edge);
-        [[0.34, handleEdgeMat, 999], [0.26, handleMat, 1000]].forEach(([sz, mat, ord]) => {
+        [[0.15, handleEdgeMat, 999], [0.11, handleMat, 1000]].forEach(([sz, mat, ord]) => {
           const q = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), mat);
           q.rotation.x = -Math.PI / 2; q.position.set(hx / 1000, Y + 0.01, hz / 1000); q.renderOrder = ord;
           sel.add(q);
@@ -324,7 +326,7 @@ export class PosterWall3D {
       if (e.button !== 0 || !this._isTopView() || this.realRender.active) return;
       const h = pickHandle(e);
       if (h) {
-        this._drag = { mode: 'resize', ...h, start: floorPoint(e, Y), d: 0 };
+        this._drag = { mode: 'resize', ...h, start: floorPoint(e, topY(h.item)), d: 0 };
       } else {
         const it = pickItem(e), p = floorPoint(e);
         if (!it) { if (this._selId) this.clearSelection(); return; } // 빈 바닥 — 고른 것을 풀고 화면 이동은 그대로
@@ -351,7 +353,7 @@ export class PosterWall3D {
         el.style.cursor = it ? (it.movable ? 'move' : 'pointer') : '';
         return;
       }
-      const p = floorPoint(e, d.mode === 'resize' ? Y : 0); if (!p) return;
+      const p = floorPoint(e, d.mode === 'resize' ? topY(d.item) : 0); if (!p) return;
       if (d.mode === 'move') {
         el.style.cursor = 'grabbing';
         d.dx = snap(p.x - d.start.x, SNAP_MM); d.dz = snap(p.z - d.start.z, SNAP_MM);
@@ -378,6 +380,8 @@ export class PosterWall3D {
       el.style.cursor = '';
       tip.hidden = true;
       if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      const changed = (d.mode === 'move' && (d.dx || d.dz)) || (d.mode === 'resize' && d.d);
+      if (changed && this.onBeforeChange) this.onBeforeChange(); // 되돌리기 기록
       if (d.mode === 'move' && (d.dx || d.dz) && this.onMove) this.onMove(d.id, d.dx, d.dz);
       if (d.mode === 'resize' && d.d) { d.handle.apply(d.d); if (this.onResized) this.onResized(); }
       this.refreshSelection(); // 다시 지은 뒤의 크기·자리로 윤곽선을 새로 그린다

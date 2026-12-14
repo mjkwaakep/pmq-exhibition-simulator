@@ -24,6 +24,12 @@ async function loadPool() {
   state.pool = await res.json();
 }
 
+// Wall 02·03·D A1 포스터 — 일상의실천 홈페이지 최신 포스터 작업(tools/build_recent_a1.py로 만든 목록).
+async function loadA1Posters() {
+  const res = await fetch('a1-posters.json', { cache: 'no-store' });
+  setA1Pool(await res.json());
+}
+
 function recompute() {
   state.layout = buildLayout({ perWallCounts: state.perWallCounts, pool: state.pool, seed: state.seed });
   // 시안 이미지가 지정된 벽은 자동 배치 결과를 쓰지 않는다(이미지를 그대로 표시).
@@ -43,7 +49,7 @@ function updateA1Count(a1) {
   const fmt = (mm) => Math.round(mm).toLocaleString('en-US');
   const len = (id) => (id === 'wallD' ? WALL_D.lengthMM : WALLS.find((w) => w.id === id).lengthMM);
   const total = A1_WALL_IDS.reduce((s, id) => s + a1[id].count, 0);
-  el.innerHTML = A1_WALL_IDS.map((id) => `<tr><td>${A1_NAMES[id]} <em>${fmt(len(id))}mm · ${a1[id].perRow}장 × ${a1[id].rows}단</em></td><td>${a1[id].count}장</td></tr>`).join('')
+  el.innerHTML = A1_WALL_IDS.map((id) => `<tr><td>${A1_NAMES[id]} <em>${fmt(len(id))}mm · ${a1[id].perRow}장 × ${a1[id].rows}단 · 간격 ${a1[id].gap}</em></td><td>${a1[id].count}장</td></tr>`).join('')
     + `<tr class="total-row"><td>TOTAL</td><td>${total}장</td></tr>`;
 }
 
@@ -594,7 +600,7 @@ async function main() {
   if (!VIEW_ONLY) wireUndo();
   updateSpaceRows();
   await loadPool();
-  setA1Pool(state.pool);
+  await loadA1Posters();
 
   // 기본값: 3벽 모두 "꽉 채우기" 결과로 시작 (레퍼런스처럼 A0/A1/A2가 고르게 섞여 촘촘하게 채워짐)
   WALLS.forEach((wall) => {

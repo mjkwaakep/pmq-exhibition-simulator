@@ -1,25 +1,24 @@
 // ============================================================================
 // A1 포스터 격자 — Wall 02·03·D(v2에서 길이가 바뀐 벽)에 A1(594 × 841mm)을 2단으로 고르게 건다.
-// 수량 파악용: 벽 길이가 바뀌면 들어가는 장수를 다시 계산하고, 남는 길이는 양 끝 여백으로 나눈다.
-//   가로 간격 100 · 위아래 간격 100 · 양 끝 여백 최소 150
-//   두 단 묶음의 가운데 높이 1,350(Wall 02·03 뒷면 A0 액자 중심과 같은 높이)
-// 포스터 이미지는 posters.json에서 A1 비율에 가까운 것을 차례로 골라 벽마다 겹치지 않게 쓴다(그림은 A1 틀에 맞춰 늘림).
+// 수량 파악용: 벽 길이가 바뀌면 들어가는 장수를 다시 계산한다.
+//   벽 양 끝 여백 = 포스터 사이 간격(모두 같은 간격), 그 간격이 100 이상인 한 최대한 많이
+//   위아래 간격도 같은 값(최대 150) · 두 단 묶음의 가운데 높이 1,350(Wall 02·03 뒷면 A0 액자 중심과 같은 높이)
+// 포스터는 a1-posters.json(tools/build_recent_a1.py가 everyday-practice.com 최신 작업에서 고른 목록) 순서대로,
+// 가장 최근 것부터 Wall 02 → Wall 03 → Wall D로 건다(그림은 A1 틀에 맞춰 늘림).
 // ============================================================================
 import { WALLS, WALL_D } from './constants.js';
 
 export const A1 = { w: 594, h: 841 };
-export const A1_RULE = { gapH: 100, gapV: 100, minMargin: 150, rows: 2, centerY: 1350 };
+export const A1_RULE = { minGap: 100, maxGapV: 150, rows: 2, centerY: 1350 };
 export const A1_WALL_IDS = ['wall02', 'wall03', 'wallD'];
 
 let pool = [];
-export function setA1Pool(posters) {
-  // A1 비율(0.707)에 가까운 포스터 먼저
-  pool = posters.slice().sort((a, b) => Math.abs((a.ratio || 0.7) - 0.707) - Math.abs((b.ratio || 0.7) - 0.707));
-}
+export function setA1Pool(posters) { pool = posters.slice(); } // 최신순
 
+// 한 줄 장수와 간격 — n장이면 빈칸은 n+1개(양 끝 포함)라 간격 = (길이 − n × 594) / (n + 1).
 export function a1PerRow(lengthMM) {
-  const { gapH, minMargin } = A1_RULE;
-  return Math.max(0, Math.floor((lengthMM - 2 * minMargin + gapH) / (A1.w + gapH)));
+  const n = Math.max(0, Math.floor((lengthMM - A1_RULE.minGap) / (A1.w + A1_RULE.minGap)));
+  return { n, gap: n ? (lengthMM - n * A1.w) / (n + 1) : 0 };
 }
 
 function lengthOf(id) {
@@ -35,14 +34,14 @@ export function a1Layout() {
   let next = 0;
   A1_WALL_IDS.forEach((id) => {
     const L = lengthOf(id), H = heightOf(id);
-    const { gapH, gapV, rows: maxRows, centerY } = A1_RULE;
-    const perRow = a1PerRow(L);
+    const { rows: maxRows, centerY } = A1_RULE;
+    const { n: perRow, gap: gapH } = a1PerRow(L);
+    const gapV = Math.min(A1_RULE.maxGapV, gapH);
     // 벽이 낮아 두 단이 안 들어가면 한 단만
     const rows = H >= maxRows * A1.h + (maxRows - 1) * gapV + 100 ? maxRows : (H >= A1.h + 100 ? 1 : 0);
     const blockH = rows * A1.h + (rows - 1) * gapV;
     const bottom = Math.max(50, Math.min(H - blockH - 50, centerY - blockH / 2));
-    const rowW = perRow * A1.w + (perRow - 1) * gapH;
-    const u0 = (L - rowW) / 2;
+    const u0 = gapH;
     const items = [];
     for (let r = 0; r < rows; r++) {
       const rowBottom = bottom + (rows - 1 - r) * (A1.h + gapV); // r=0이 윗단
@@ -51,7 +50,7 @@ export function a1Layout() {
         items.push({ u: u0 + i * (A1.w + gapH), vTop: H - rowBottom - A1.h, w: A1.w, h: A1.h, poster, size: 'A1' });
       }
     }
-    out[id] = { count: items.length, perRow, rows, items };
+    out[id] = { count: items.length, perRow, rows, gap: Math.round(gapH), items };
   });
   return out;
 }

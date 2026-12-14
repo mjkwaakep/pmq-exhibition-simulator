@@ -10,15 +10,15 @@ import { WALLS, WALL_D, ROOM_DEPTH_MM } from './constants.js';
 import { getOffset } from './wall-positions.js';
 
 export const A1 = { w: 594, h: 841 };
-export const A1_RULE = { minGap: 100, maxGapV: 150, rows: 2, centerY: 1350 };
+export const A1_RULE = { minGap: 100, maxGapV: 150, rows: 2, centerY: 1350, maxPerRow: { wall02: 7, wall03: 7 } }; // 02·03은 한 줄 7장(간격 약 190)으로 결정
 export const A1_WALL_IDS = ['wall02', 'wall03', 'wallD'];
 
 let pool = [];
 export function setA1Pool(posters) { pool = posters.slice(); } // 최신순
 
 // 한 줄 장수와 간격 — n장이면 빈칸은 n+1개(양 끝 포함)라 간격 = (길이 − n × 594) / (n + 1).
-export function a1PerRow(lengthMM) {
-  const n = Math.max(0, Math.floor((lengthMM - A1_RULE.minGap) / (A1.w + A1_RULE.minGap)));
+export function a1PerRow(lengthMM, cap = Infinity) {
+  const n = Math.min(cap, Math.max(0, Math.floor((lengthMM - A1_RULE.minGap) / (A1.w + A1_RULE.minGap))));
   return { n, gap: n ? (lengthMM - n * A1.w) / (n + 1) : 0 };
 }
 
@@ -45,7 +45,7 @@ export function a1Layout() {
   A1_WALL_IDS.forEach((id) => {
     const [s0, s1] = spanOf(id), L = s1 - s0, H = heightOf(id);
     const { rows: maxRows, centerY } = A1_RULE;
-    const { n: perRow, gap: gapH } = a1PerRow(L);
+    const { n: perRow, gap: gapH } = a1PerRow(L, A1_RULE.maxPerRow[id]);
     const gapV = Math.min(A1_RULE.maxGapV, gapH);
     // 벽이 낮아 두 단이 안 들어가면 한 단만
     const rows = H >= maxRows * A1.h + (maxRows - 1) * gapV + 100 ? maxRows : (H >= A1.h + 100 ? 1 : 0);

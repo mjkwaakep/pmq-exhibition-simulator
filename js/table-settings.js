@@ -6,11 +6,11 @@ import { WALLS } from './constants.js';
 import { VIEW_ONLY, VIEW_PARAMS } from './share.js';
 
 export const TABLE_DEFAULTS = {
-  bookLen: 8300, bookDep: 500,   // 도록 테이블 4개
+  bookLen: 8300, bookDep: 600,   // v2: 모든 테이블 깊이 600   // 도록 테이블 4개
   bookAisle: 2000,               // 도록 테이블 가운데 통로 — Wall02·03 사이 문과 같은 선
-  sideLen: 1000, sideDep: 500,   // 보조(아이맥) 테이블 4개
+  sideLen: 1000, sideDep: 600,   // 보조(아이맥) 테이블 4개
   sideGap: 900,                  // 보조 테이블 사이 간격
-  leafLen: 6000, leafWid: 900,   // 리플렛 테이블(창 쪽 1개)
+  leafLen: 6000, leafWid: 600,   // 리플렛 테이블(창 쪽 1개)
   topH: 900,                     // 상판 높이(모든 테이블 공통)
   introLen: 8300, introH: 2500,  // 전시 소개 벽(보조 테이블 뒤) — 낮추면 파티션이 된다
   prefaceLen: 2200, prefaceH: 2400, // 서문 벽 — 소개 벽의 입구 쪽 끝에서 직각으로 꺾여 전시장 안으로 들어온다
@@ -28,7 +28,7 @@ export const TABLE_LIMITS = {
   prefaceLen: [500, 6000], prefaceH: [300, 7000],
 };
 
-const STORAGE_KEY = 'pmq-table-settings';
+const STORAGE_KEY = 'pmq-table-settings-v2'; // v2에서 기본값이 바뀌어 예전 저장값은 읽지 않는다
 
 export const tableSettings = { ...TABLE_DEFAULTS };
 

@@ -3,7 +3,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { ROOM_HEIGHT_MM, ROOM_WIDTH_MM, ROOM_DEPTH_MM, WALLS, FACADE_W_MM, FACADE_H_MM } from './constants.js';
+import { ROOM_HEIGHT_MM, ROOM_WIDTH_MM, ROOM_DEPTH_MM, WALLS, FACADE_W_MM, FACADE_H_MM, WALL_D, STANBYME } from './constants.js';
 import { loadWallImage } from './wall-image.js';
 import { buildDimensions, buildFlow, buildSite, buildColumns, buildExitZones } from './site-extras.js';
 import { tableSettings, bookTableZs } from './table-settings.js';
@@ -137,19 +137,40 @@ export class PosterWall3D {
   // 전시 소개 벽(입구에서 바로 보이는 타이틀 월). 입구 쪽(+Z) 면에 타이틀 그래픽을 붙인다.
   _buildIntroWall(cx, cz, len, h, t) {
     const g = new THREE.Group();
-    // Wall02·03과 같은 반투명 골판 패널(setWalls의 재질과 같은 값).
-    const ribTex = makeRibTexture();
-    ribTex.repeat.set(Math.max(4, len * 1000 / 120), 1);
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(len, h, t),
-      new THREE.MeshPhysicalMaterial({
-        color: 0xdcecf0, roughness: 0.28, metalness: 0, transmission: 0.68, thickness: 0.12, ior: 1.4,
-        transparent: true, opacity: 0.5, map: ribTex, side: THREE.DoubleSide,
-      })
-    );
+    // v2(홍콩 피드백): 반투명 골판 대신 흰 벽 하나로 — 서문 벽과 같은 재질.
+    const white = new THREE.MeshStandardMaterial({ color: 0xf4f3ef, roughness: 0.9 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(len, h, t), white);
     body.position.set(cx, h / 2, cz);
     body.castShadow = true; body.receiveShadow = true;
     g.add(body);
+
+    // v2: Wall D — Wall03 끝에서 90도 꺾여 전면 창 쪽(+X)으로 뻗는 흰 벽(기본 3,000 × 2,500 × 100mm).
+    // Wall03 바깥 끝선에 바깥 면을 맞춘다(벽 두께만큼 Wall03 쪽으로 들어온다).
+    {
+      const w3 = WALLS[2];
+      const dLen = WALL_D.lengthMM / 1000, dH = WALL_D.heightMM / 1000, dT = WALL_D.thickMM / 1000;
+      const x0 = w3.origin.x / 1000, zEnd = (w3.origin.z + w3.lengthMM) / 1000;
+      const wallD = new THREE.Mesh(new THREE.BoxGeometry(dLen, dH, dT), white);
+      wallD.position.set(x0 + dLen / 2, dH / 2, zEnd - dT / 2);
+      wallD.castShadow = true; wallD.receiveShadow = true;
+      g.add(wallD);
+    }
+
+    // v2: LG StanbyME 27인치(27ART10) — 입구 안쪽. 둥근 받침 + 기둥 + 가로 화면(약 626 × 362mm, 화면 중심 높이 약 1,000mm).
+    {
+      const sb = new THREE.Group();
+      const dark = new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.4, metalness: 0.4 });
+      const beige = new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.6, metalness: 0.1 });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 32), beige); base.position.y = 0.025;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.82, 16), beige); pole.position.y = 0.45;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.626, 0.362, 0.05), dark); body.position.set(0, 1.0, -0.03);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.338), new THREE.MeshBasicMaterial({ color: 0x3a6cff, toneMapped: false }));
+      scr.position.set(0, 1.0, -0.004);
+      sb.add(base, pole, body, scr);
+      sb.position.set(STANBYME.x, 0, STANBYME.z);
+      sb.rotation.y = Math.PI * 0.85; // 화면이 입구 쪽(+Z, 조금 창 쪽)을 향하게
+      g.add(sb);
+    }
 
     this.scene.add(g);
     this.introGroup = g;

@@ -8,7 +8,7 @@
 // 세 그룹 모두 "3D 옵션" 체크박스로 켜고 끈다.
 // ============================================================================
 import * as THREE from 'three';
-import { ROOM_HEIGHT_MM, ROOM_WIDTH_MM, ROOM_DEPTH_MM, WALLS, FACADE_W_MM, FACADE_H_MM, FACADE_PANES_MM, FACADE_FIN_GAP_MM } from './constants.js';
+import { ROOM_HEIGHT_MM, ROOM_WIDTH_MM, ROOM_DEPTH_MM, WALLS, WALL_D, STANBYME, FACADE_W_MM, FACADE_H_MM, FACADE_PANES_MM, FACADE_FIN_GAP_MM } from './constants.js';
 import { tableSettings, bookTableZs } from './table-settings.js';
 
 const W = ROOM_WIDTH_MM / 1000, D = ROOM_DEPTH_MM / 1000, H = ROOM_HEIGHT_MM / 1000;
@@ -69,6 +69,8 @@ export function buildDimensions() {
   if (z3s > z2e) dim([cx, h2, z2e], [cx, h2, z3s], [0, 0.35, 0]); // 통로
   dim([cx, h2, z3s], [cx, h2, z3e], [0, 0.35, 0], named('Wall 03', L3));               // Wall 03 길이
   dim([cx, 0, z3e], [cx, h2, z3e], [0, 0, 0.3]);                 // Wall 02·03 높이
+  const LD = WALL_D.lengthMM / 1000, hD = WALL_D.heightMM / 1000;
+  dim([cx, hD, z3e], [cx + LD, hD, z3e], [0, 0.35, 0], named('Wall D', LD));        // v2: Wall D 길이
 
   // 도록 테이블 (view-3d.js _buildProps 와 같은 값)
   const ts = tableSettings; // 사이드바 TABLE SIZE 설정(mm)
@@ -171,11 +173,14 @@ export function buildFlow() {
   arrow([[25.5, D - 0.6], [25.5, 15.4]]);                         // 입구 ↑
   arrow([[25.5, aisle[4]], [21.1, aisle[4]]]);                    // 테이블4 아래 ←
   arrow([[tx1 + 0.1, aisle[4]], [18.7, aisle[4]], [18.7, 16.4]]); // 디지털 존으로 ↓
-  arrow([[13.7, 18.6], [13.7, 11.4]]);                            // Wall 03 앞 ↑
-  arrow([[13.7, 9.4], [13.7, 5.0]]);                              // Wall 02 앞 ↑
+  { // Wall 03·02 앞을 따라 위로 — 통로(문) 앞에서 끊는다. Wall D 위쪽(전시장 안쪽)에서 출발.
+    const w2e = (WALLS[1].origin.z + WALLS[1].lengthMM) / 1000, w3s = WALLS[2].origin.z / 1000, w3e = w3s + WALLS[2].lengthMM / 1000;
+    arrow([[13.7, Math.min(16.4, w3e - 0.5)], [13.7, w3s - 0.2]]);   // Wall 03 앞 ↑
+    arrow([[13.7, w2e - 0.2], [13.7, aisle[0] + 0.3]]);               // Wall 02 앞 ↑
+  }
   arrow([[tx1 + 0.1, aisle[0]], [18.7, aisle[0]]]);               // Wall 01 앞 →
   arrow([[20.3, aisle[0]], [26.8, aisle[0]]]);                    // Wall 01 앞 →
-  arrow([[26.8, 5.0], [26.8, 8.8]]);                              // 테이블 오른쪽 ↓
+  arrow([[26.8, aisle[0] + 0.3], [26.8, 8.8]]);                   // 테이블 오른쪽 ↓
   arrow([[tx1 + 0.1, aisle[1]], [18.7, aisle[1]]]);               // 테이블 1·2 사이 →
   arrow([[tx2 - 0.1, aisle[2]], [21.1, aisle[2]]]);               // 테이블 2·3 사이 ←
   arrow([[tx1 + 0.1, aisle[3]], [18.7, aisle[3]]]);               // 테이블 3·4 사이 →
@@ -198,6 +203,7 @@ export function buildFlow() {
   };
   tag('Entrance · Exit', 26.3, 0.6, D - 1.3, '#7dff6b');
   tag('Entrance to Retail Area', 9.9, 0.6, 5.0, '#8fb4ff');
+  tag('LG StanbyME', STANBYME.x, 1.45, STANBYME.z, '#ffffff');
   return group;
 }
 

@@ -31,7 +31,7 @@ export const ROOM_DEPTH_MM = 20000;  // 깊이(Z) — 원본 도면의 C–D 기
 // 각 벽의 image는 인디자인 포스터 월 시안을 그대로 내보낸 입면 이미지(벽 안쪽에서
 // 정면으로 바라본 모습). image가 있으면 자동 패킹 대신 이 이미지를 벽에 그대로 붙인다.
 // posterCount는 그 시안에 들어간 포스터 수(표시용).
-export const GAP_BETWEEN_TRANSLUCENT_MM = 1400;
+export const GAP_BETWEEN_TRANSLUCENT_MM = 2000; // v2(홍콩 피드백): 두 공간이 서로 보이게 통로를 1,400 → 2,000으로 넓힘
 
 // 좌표계: X-Z 바닥 평면(mm), Y 위. 왼쪽 외벽 = x:0, 상단 외벽 = z:0,
 // 하단 외벽 = z:ROOM_DEPTH_MM, 전면 창 = x:ROOM_WIDTH_MM.
@@ -41,7 +41,8 @@ export const GAP_BETWEEN_TRANSLUCENT_MM = 1400;
 //   Wall02: 코너에서 +Z로 7m,                                법선 = world +X(안쪽)
 //   Wall03: 통로(1.4m) 건너 Wall02와 같은 직선으로 8m 이어짐(→ 하단 외벽까지 1m 남음)
 // 상단 벽 쪽 기둥(벽에서 약 1.26~2.45m)을 피하려고 Wall01을 상단 외벽에서 2.6m로 당겼다. Wall03은 그대로 두고 통로를 2m → 1.4m로 줄임.
-const CORNER = { x: 11500, z: 2600 };
+// v2(홍콩 피드백 2026-12): 컨트롤 부스 옆 비상구(z 0~2.7m) 동선을 막지 않게 Wall01을 1,500 앞으로(2.6 → 4.1m) 옮김.
+const CORNER = { x: 11500, z: 4100 };
 export const WALLS = [
   {
     id: 'wall01',
@@ -62,7 +63,7 @@ export const WALLS = [
     id: 'wall02',
     name: 'Wall 02',
     shortLabel: '반투명벽 1',
-    lengthMM: 7000,
+    lengthMM: 5500,                  // v2: 7,000 → 5,500
     imageLengthMM: 7000,
     heightMM: TRANSLUCENT_WALL_HEIGHT_MM,
     imageHeightMM: TRANSLUCENT_WALL_HEIGHT_MM,
@@ -77,13 +78,13 @@ export const WALLS = [
     id: 'wall03',
     name: 'Wall 03',
     shortLabel: '반투명벽 2',
-    lengthMM: 8000,
+    lengthMM: 5500,                  // v2: 8,000 → 5,500
     imageLengthMM: 8000,
     heightMM: TRANSLUCENT_WALL_HEIGHT_MM,
     imageHeightMM: TRANSLUCENT_WALL_HEIGHT_MM,
     material: 'translucent',
     // Wall02 끝(코너에서 7000mm)에서 통로 1400mm를 건너 이어짐
-    origin: { x: CORNER.x, z: CORNER.z + 7000 + GAP_BETWEEN_TRANSLUCENT_MM },
+    origin: { x: CORNER.x, z: CORNER.z + 5500 + GAP_BETWEEN_TRANSLUCENT_MM },
     rotationY: -Math.PI / 2,
     flip: true,
     image: 'walls/wall03.png',
@@ -106,3 +107,8 @@ export const POSTER_SIZES = {
 // 벽을 "꽉 채울" 기본 수량을 계산할 때 사용하는 크기 비율(작은 포스터를 더 많이 —
 // 레퍼런스 이미지처럼 크기가 계속 변하는 리듬감을 위해). pack.js에서 사용.
 export const FILL_RATIO = { A0: 1, A1: 3, A2: 6 };
+
+// v2: Wall D — Wall03 끝(통로 반대쪽)에서 90도 꺾여 전면 창 쪽(+X)으로 뻗는 흰 벽. 줄어든 Wall02·03 길이를 보완한다.
+export const WALL_D = { lengthMM: 3000, heightMM: 2500, thickMM: 100 };
+// v2: LG StanbyME(27인치 이동형 스크린) — 입구 안쪽, 서문 벽 끝 앞. 화면은 들어오는 관람객(+Z) 쪽.
+export const STANBYME = { x: 24.75, z: 16.5 };

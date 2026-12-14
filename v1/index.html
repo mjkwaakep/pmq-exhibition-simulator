@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PMQ 포스터 월 시뮬레이터</title>
+<link rel="stylesheet" href="css/style.css" />
+<script>
+  // GitHub Pages가 JS·CSS를 10분간 캐시하게 해서 새로고침해도 예전 파일이 쓰인다.
+  // 열 때마다 주소에 꼬리표(?v=)를 붙여 항상 최신 파일을 받는다. js/에 파일을 추가하면 아래 목록에도 넣을 것.
+  (function () {
+    var v = Date.now();
+    var imports = {
+      three: './vendor/three.module.min.js',
+      'three-mesh-bvh': './vendor/three-mesh-bvh.module.js', // 렌더(경로 추적)용
+      'three/examples/jsm/postprocessing/Pass.js': './vendor/Pass.js',
+    };
+    ['app', 'constants', 'pack', 'site-extras', 'table-settings', 'view-3d', 'view-layout', 'wall-image', 'wall-settings', 'share', 'i18n-en', 'render-pt'].forEach(function (n) {
+      imports['./js/' + n + '.js'] = './js/' + n + '.js?v=' + v;
+    });
+    var map = document.createElement('script');
+    map.type = 'importmap';
+    map.textContent = JSON.stringify({ imports: imports });
+    document.currentScript.after(map);
+    document.querySelector('link[rel="stylesheet"]').href = 'css/style.css?v=' + v;
+  })();
+</script>
+</head>
+<body>
+<div class="app">
+
+  <aside class="panel">
+    <div class="brand">
+      <div class="brand-title">PMQ POSTER WALL</div>
+      <div class="brand-sub">설치 전 레이아웃 · 3D 시뮬레이터<span class="view-only-badge"> · 보기 전용</span></div>
+    </div>
+
+    <section class="ctrl-group edit-only">
+      <button class="action-btn primary" id="btn-share">보기 전용 링크 복사</button>
+      <input type="text" class="share-link" id="share-link" readonly hidden />
+      <div class="wall-shape-note">지금 화면의 벽·테이블 치수와 전시 버전을 담은 링크입니다. 받은 사람은 수정할 수 없고, 보기 옵션만 바꿔 볼 수 있습니다.</div>
+    </section>
+
+    <section class="ctrl-group">
+      <div class="ctrl-label">VIEW</div>
+      <div class="view-tabs">
+        <button class="view-tab" data-view="layout">LAYOUT</button>
+        <button class="view-tab active" data-view="three">3D PERSPECTIVE</button>
+      </div>
+    </section>
+
+    <section class="ctrl-group" id="poster-counts" data-auto-layout><!-- 벽별 블록은 app.js가 생성 --></section>
+
+    <section class="ctrl-group" data-auto-layout>
+      <div class="ctrl-label">GAP</div>
+      <div class="gap-fixed">50 mm <span>(고정)</span></div>
+    </section>
+
+    <section class="ctrl-group" data-auto-layout>
+      <div class="ctrl-label">ACTION</div>
+      <button class="action-btn primary" id="btn-random">🎲 랜덤 배치</button>
+      <button class="action-btn" id="btn-reset">초기화</button>
+    </section>
+
+    <section class="ctrl-group" id="camera-group">
+      <div class="ctrl-label">RENDER</div>
+      <button class="action-btn primary" id="btn-render">렌더 · 실사 이미지</button>
+      <div class="wall-shape-note">지금 카메라 그대로 빛과 그림자까지 계산해 고화질로 그립니다. 5초 안팎이면 선명해지고, 렌더 중에도 카메라를 움직일 수 있습니다(움직이면 그 자리에서 다시 그립니다). 다 되면 이미지로 저장하세요.</div>
+      <div class="ctrl-label" style="margin-top:12px">3D CAMERA</div>
+      <div class="cam-btns">
+        <button class="cam-btn cam-wide" data-cam="top">탑뷰</button>
+        <button class="cam-btn" data-cam="isoNW">45° ↘ 왼쪽 위에서</button>
+        <button class="cam-btn" data-cam="isoNE">45° ↙ 오른쪽 위에서</button>
+        <button class="cam-btn" data-cam="isoSW">45° ↗ 왼쪽 아래에서</button>
+        <button class="cam-btn" data-cam="isoSE">45° ↖ 오른쪽 아래에서</button>
+        <button class="cam-btn" data-cam="entrance">입구에서 보기</button>
+        <button class="cam-btn" data-cam="window">창문 쪽에서 보기</button>
+        <button class="cam-btn" data-cam="facade">창문 그래픽 보기</button>
+        <button class="cam-btn active" data-cam="outside">밖에서 창문 보기</button>
+        <button class="cam-btn cam-wide" data-cam="door">반투명 벽 문에서 보기</button>
+      </div>
+      <div class="ctrl-label" style="margin-top:12px">전시 버전</div>
+      <div class="ver-btns">
+        <button class="ver-btn" data-ver="a">A · Wall 1 액자</button>
+        <button class="ver-btn active" data-ver="b">B · Wall 1 모니터</button>
+        <button class="ver-btn" data-ver="c">C · Wall 종이</button>
+      </div>
+      <div class="ctrl-label" style="margin-top:12px">3D 옵션</div>
+      <label class="toggle-row"><input type="checkbox" id="toggle-tables" checked /> 테이블 표시</label>
+      <label class="toggle-row"><input type="checkbox" id="toggle-people" checked /> 사람 표시</label>
+      <label class="toggle-row"><input type="checkbox" id="toggle-lights" /> 천장 조명(형광등) 표시</label>
+      <label class="toggle-row"><input type="checkbox" id="toggle-dims" checked /> 치수 표시</label>
+      <label class="toggle-row"><input type="checkbox" id="toggle-flow" checked /> 동선 화살표 표시</label>
+      <label class="toggle-row"><input type="checkbox" id="toggle-site" checked /> 현장 재현(카펫·커튼·검은 천장)</label>
+      <label class="toggle-row"><input type="checkbox" id="toggle-perimeter" checked /> 외벽·커튼·출입구 표시</label>
+      <label class="toggle-row"><input type="checkbox" id="toggle-columns" checked /> 기둥 표시</label>
+      <label class="toggle-row"><input type="checkbox" id="toggle-exits" checked /> 비상구 확보 구역 표시</label>
+    </section>
+
+    <section class="ctrl-group">
+      <div class="ctrl-label">WALL SIZE</div>
+      <table class="wall-table">
+        <tr><td>Wall 01 <em>화이트월</em></td><td><input type="number" class="tbl-input" data-wall-length="wall01" step="100" inputmode="numeric" /> × <input type="number" class="tbl-input" data-wall-height="wall01" step="50" inputmode="numeric" /> mm</td><td class="tag opaque">불투명</td></tr>
+        <tr><td>Wall 02 <em>반투명 1</em></td><td><input type="number" class="tbl-input" data-wall-length="wall02" step="100" inputmode="numeric" /> × <input type="number" class="tbl-input" data-wall-height="wall02" step="50" inputmode="numeric" /> mm</td><td class="tag translucent">반투명</td></tr>
+        <tr><td>통로 <em>Wall02·03 사이</em></td><td><input type="number" class="tbl-input" id="wall-gap" step="100" inputmode="numeric" /> mm</td><td></td></tr>
+        <tr><td>Wall 03 <em>반투명 2</em></td><td><input type="number" class="tbl-input" data-wall-length="wall03" step="100" inputmode="numeric" /> × <input type="number" class="tbl-input" data-wall-height="wall03" step="50" inputmode="numeric" /> mm</td><td class="tag translucent">반투명</td></tr>
+        <tr class="total-row"><td>TOTAL <em>Wall 01~03 + 통로</em></td><td><span id="wall-total"></span> mm</td><td></td></tr>
+        <tr><td>컴퓨터 벽 <em>컴퓨터 뒤 가벽</em></td><td><input type="number" class="tbl-input" data-table="introLen" step="50" inputmode="numeric" /> × <input type="number" class="tbl-input" data-table="introH" step="50" inputmode="numeric" /> mm</td><td class="tag translucent">반투명</td></tr>
+        <tr><td>서문 벽 <em>커튼 선에서 시작 · 컴퓨터 벽 끝에 맞춤</em></td><td><input type="number" class="tbl-input" data-table="prefaceLen" step="50" inputmode="numeric" /> × <input type="number" class="tbl-input" data-table="prefaceH" step="50" inputmode="numeric" /> mm</td><td class="tag opaque">불투명</td></tr>
+      </table>
+      <button class="tbl-reset" id="btn-wall-reset">벽 크기 기본값으로 되돌리기</button>
+      <div class="wall-shape-note edit-only">길이 × 높이와 통로 폭을 바꾸면 LAYOUT·3D에 바로 반영됩니다. 포스터 시안은 원래 크기 그대로 벽 시작점·바닥에 맞춰 두고, 벽이 작아지면 넘치는 부분이 잘립니다.</div>
+      <div class="wall-shape-note">ㄱ자(L자) 구조 — 화이트월(Wall 01)에서 90도 꺾여 반투명벽 두 장(Wall 02·03)이 통로를 사이에 두고 같은 직선으로 이어짐</div>
+    </section>
+
+    <section class="ctrl-group">
+      <div class="ctrl-label">TABLE SIZE</div>
+      <table class="wall-table">
+        <tr><td>도록 테이블 <em>4개 · 문 기준 위아래 2개씩</em></td><td><input type="number" class="tbl-input" data-table="bookLen" step="50" inputmode="numeric" /> × <input type="number" class="tbl-input" data-table="bookDep" step="50" inputmode="numeric" /> mm</td></tr>
+        <tr><td>도록 테이블 가운데 통로 <em>Wall02·03 사이 문과 같은 선</em></td><td><input type="number" class="tbl-input" data-table="bookAisle" step="50" inputmode="numeric" /> mm</td></tr>
+        <tr><td>보조 테이블 <em>4개</em></td><td><input type="number" class="tbl-input" data-table="sideLen" step="50" inputmode="numeric" /> × <input type="number" class="tbl-input" data-table="sideDep" step="50" inputmode="numeric" /> mm</td></tr>
+        <tr><td>보조 테이블 간격</td><td><input type="number" class="tbl-input" data-table="sideGap" step="50" inputmode="numeric" /> mm</td></tr>
+        <tr><td>리플렛 테이블 <em>창 쪽 1개 · 둥근 모서리 R350</em></td><td><input type="number" class="tbl-input" data-table="leafLen" step="50" inputmode="numeric" /> × <input type="number" class="tbl-input" data-table="leafWid" step="50" inputmode="numeric" /> mm</td></tr>
+        <tr><td>상판 높이</td><td><input type="number" class="tbl-input" data-table="topH" step="50" inputmode="numeric" /> mm</td></tr>
+        <tr><td>iMac 24" <em>보조 테이블마다 1대</em></td><td>547 × 461 × 147 mm</td></tr>
+      </table>
+      <button class="tbl-reset" id="btn-table-reset">기본값으로 되돌리기</button>
+      <div class="wall-shape-note edit-only">숫자를 바꾸면 3D 뷰의 테이블과 치수선에 바로 반영됩니다(이 브라우저에 저장).</div>
+    </section>
+
+    <section class="ctrl-group">
+      <div class="ctrl-label">SPACE (전시장 전체)</div>
+      <table class="wall-table">
+        <tr><td>가로 × 깊이 × 층고</td><td>31,000 × 20,000 × 7,000 mm</td><td></td></tr>
+        <tr><td>Wall01 ↔ 왼쪽 외벽</td><td>11,500 mm</td><td></td></tr>
+        <tr><td>Wall01 ↔ 전면 창</td><td><span id="space-wall01-window"></span> mm</td><td></td></tr>
+        <tr><td>Wall01 ↔ 상단 외벽</td><td>2,600 mm</td><td></td></tr>
+        <tr><td>Wall03 ↔ 하단 외벽</td><td><span id="space-wall03-bottom"></span> mm</td><td></td></tr>
+        <tr><td>도록 테이블 ↔ 테이블 <em>같은 묶음 안</em></td><td>1,850 mm</td><td></td></tr>
+        <tr><td>Wall02·03 ↔ 도록 테이블</td><td>4,350 mm</td><td></td></tr>
+        <tr><td>컴퓨터 벽 ↔ 하단 외벽 <em>기둥 끝 선</em></td><td>1,310 mm</td><td></td></tr>
+        <tr><td>보조 테이블 ↔ 컴퓨터 벽</td><td>150 mm</td><td></td></tr>
+        <tr><td>Wall01 ↔ 도록 테이블</td><td><span id="space-wall01-book"></span> mm</td><td></td></tr>
+        <tr><td>도록 테이블 ↔ 보조 테이블</td><td><span id="space-book-side"></span> mm</td><td></td></tr>
+      </table>
+    </section>
+
+    <div class="footer-note">인디자인 포스터 월 시안 이미지(walls/*.png) 기반</div>
+  </aside>
+
+  <main class="stage">
+    <div id="view-layout" class="view-pane"></div>
+    <div id="view-three" class="view-pane active">
+      <div id="three-canvas"></div>
+      <div id="render-hud" class="render-hud" hidden>
+        <div class="render-hud-text"><span id="render-status">렌더 준비 중…</span><span id="render-count"></span></div>
+        <div class="render-hud-bar"><span id="render-bar"></span></div>
+        <div class="render-hud-actions">
+          <button class="action-btn primary" id="render-save" disabled>이미지 저장</button>
+          <button class="action-btn" id="render-close">미리보기로 돌아가기</button>
+        </div>
+      </div>
+    </div>
+    <div id="loading" class="loading">포스터 데이터를 불러오는 중…</div>
+  </main>
+
+</div>
+<script type="module">import './js/app.js';</script>
+</body>
+</html>

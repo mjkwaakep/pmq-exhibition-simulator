@@ -156,19 +156,21 @@ export class PosterWall3D {
       g.add(wallD);
     }
 
-    // v2: LG StanbyME 27인치(27ART10) — 입구 안쪽. 둥근 받침 + 기둥 + 가로 화면(약 626 × 362mm, 화면 중심 높이 약 1,000mm).
+    // v2: LG StanbyME 27인치(27ART10) — 입구 안쪽. 둥근 받침 + 기둥 + 세로 화면(약 362 × 626mm, 화면 중심 높이 약 1,150mm).
     {
       const sb = new THREE.Group();
       const dark = new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.4, metalness: 0.4 });
       const beige = new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.6, metalness: 0.1 });
+      const cy = 1.15;
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 32), beige); base.position.y = 0.025;
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.82, 16), beige); pole.position.y = 0.45;
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.626, 0.362, 0.05), dark); body.position.set(0, 1.0, -0.03);
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.338), new THREE.MeshBasicMaterial({ color: 0x3a6cff, toneMapped: false }));
-      scr.position.set(0, 1.0, -0.004);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.82, 16), beige); pole.position.set(0, 0.45, -0.06);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.362, 0.626, 0.05), dark); body.position.set(0, cy, -0.03);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.338, 0.6), new THREE.MeshBasicMaterial({ color: 0x3a6cff, toneMapped: false }));
+      scr.position.set(0, cy, -0.004);
       sb.add(base, pole, body, scr);
       sb.position.set(STANBYME.x, 0, STANBYME.z);
-      sb.rotation.y = Math.PI * 0.85; // 화면이 입구 쪽(+Z, 조금 창 쪽)을 향하게
+      // 화면(로컬 +Z)이 입구에서 들어오는 관람객 쪽(STANBYME.face)을 정면으로 보게 돌린다.
+      sb.rotation.y = Math.atan2(STANBYME.face.x - STANBYME.x, STANBYME.face.z - STANBYME.z);
       g.add(sb);
     }
 

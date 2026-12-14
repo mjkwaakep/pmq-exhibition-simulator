@@ -110,5 +110,6 @@ export const FILL_RATIO = { A0: 1, A1: 3, A2: 6 };
 
 // v2: Wall D — Wall03 끝(통로 반대쪽)에서 90도 꺾여 전면 창 쪽(+X)으로 뻗는 흰 벽. 줄어든 Wall02·03 길이를 보완한다.
 export const WALL_D = { lengthMM: 3000, heightMM: 2500, thickMM: 100 };
-// v2: LG StanbyME(27인치 이동형 스크린) — 입구 안쪽, 서문 벽 끝 앞. 화면은 들어오는 관람객(+Z) 쪽.
-export const STANBYME = { x: 24.75, z: 16.5 };
+// v2: LG StanbyME(27인치 이동형 스크린) — 입구 안쪽, 서문 벽 끝 앞. 화면은 세로로 두고,
+// 입구로 들어오는 관람객 눈높이 지점(face)을 정면으로 바라보게 돌린다.
+export const STANBYME = { x: 24.75, z: 16.5, face: { x: 26.3, z: 19.6 } };

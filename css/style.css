@@ -221,3 +221,12 @@ body.view-only .toggle-row:has(input:checked) { border-color: var(--accent-2); c
 /* WALL POSITION — 옮긴 벽은 이름을 강조색으로 */
 #wall-pos-table .pos-head { color: var(--text-dim); font-size: 10px; }
 #wall-pos-table tr.moved td:first-child { color: var(--accent, #ff6a3d); }
+
+/* 탑뷰에서 고른 물체 — 위 가운데 이름·크기, 손잡이를 끄는 동안 커서 옆 크기(cm) */
+.sel-chip { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5; pointer-events: none;
+  background: rgba(18, 19, 22, 0.88); color: #fff; font-size: 12px; padding: 6px 12px; border-radius: 6px;
+  border: 1px solid var(--accent); white-space: nowrap; }
+.sel-chip b { color: var(--accent); margin-right: 6px; }
+.sel-chip span { color: #9aa0a8; margin-left: 10px; font-size: 11px; }
+.size-tip { position: absolute; z-index: 6; pointer-events: none; background: var(--accent); color: #fff;
+  font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }

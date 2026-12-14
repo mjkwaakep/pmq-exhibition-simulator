@@ -3,7 +3,6 @@
 // view-3d.js(_buildProps)와 site-extras.js(buildDimensions)가 같은 객체를 읽는다.
 // ============================================================================
 import { WALLS } from './constants.js';
-import { baseDoorZMM } from './wall-settings.js';
 import { VIEW_ONLY, VIEW_PARAMS } from './share.js';
 
 export const TABLE_DEFAULTS = {
@@ -51,7 +50,8 @@ export function setTableValue(key, value) {
 // 묶음 안의 테이블 사이 간격은 1,850mm. view-3d.js(테이블), site-extras.js(치수선·동선)가 함께 쓴다.
 export const BOOK_TABLE_GAP = 1.85;
 export function bookTableZs() {
-  const doorZ = baseDoorZMM() / 1000; // 벽을 옮겨도 테이블은 기본 문 위치 기준
+  const [, w2, w3] = WALLS;
+  const doorZ = (w2.origin.z + w2.lengthMM + w3.origin.z) / 2000; // 실제 Wall02 끝 ~ Wall03 시작(통로) 가운데
   const d = tableSettings.bookDep / 1000, half = tableSettings.bookAisle / 2000, g = BOOK_TABLE_GAP;
   return [doorZ - half - d * 1.5 - g, doorZ - half - d / 2, doorZ + half + d / 2, doorZ + half + d * 1.5 + g];
 }

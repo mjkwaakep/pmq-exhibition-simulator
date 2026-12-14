@@ -8,7 +8,7 @@ import { loadWallImage } from './wall-image.js';
 import { buildDimensions, buildFlow, buildSite, buildColumns, buildExitZones } from './site-extras.js';
 import { tableSettings, bookTableZs } from './table-settings.js';
 import { RealRender } from './render-pt.js';
-import { getOffset, SNAP_MM } from './wall-positions.js';
+import { getOffset, SNAP_MM, SIZE_SNAP_MM } from './wall-positions.js';
 import { VIEW_ONLY } from './share.js';
 
 const MM2M = 0.001;
@@ -205,28 +205,19 @@ export class PosterWall3D {
 
   setTablesVisible(v) { if (this.tablesGroup) this.tablesGroup.visible = v; }
 
-  // ---------------------------------------------------------------- 탑뷰에서 벽 끌어 옮기기
-  // 위에서 내려다볼 때(탑뷰, 수직에서 약 20° 안)만 벽을 잡을 수 있다 — 다른 시점에서는 지금처럼 화면 회전만 한다.
-  // 벽이 위에서 보면 아주 얇아서, 벽 둘레 300mm 안을 누르면 잡히게 한다. 끄는 동안은 100mm 단위로 붙고,
-  // 손을 떼면 onMove(id, dx, dz)로 옮긴 양(mm)을 넘겨 app.js가 저장하고 전체를 다시 짓는다.
+  // ---------------------------------------------------------------- 탑뷰에서 고르기 · 옮기기 · 크기 바꾸기
+  // 위에서 내려다볼 때(탑뷰, 수직에서 약 20° 안)만 벽·테이블을 고를 수 있다 — 다른 시점에서는 지금처럼 화면 회전만 한다.
+  // 무엇을 고를 수 있는지와 손잡이(가장자리)는 app.js의 selectableItems()가 알려 준다(getItems).
+  // - 누르면 고름: 주황 윤곽선과 가장자리 손잡이가 뜬다. 빈 바닥을 누르거나 Esc를 누르면 풀린다.
+  // - 벽 가운데를 끌면 옮김(100mm 단위) → onMove(id, dx, dz).
+  // - 손잡이를 끌면 크기 조절(1cm 단위, 끄는 동안 cm로 표시) → 손잡이의 apply(d) 후 onResized().
+  // 위에서 보면 벽이 아주 얇아서, 윤곽 둘레 300mm 안을 누르면 잡히게 한다.
   _movableObjects(id) {
     const out = [];
     const want = id === 'wallE' ? ['wallE', 'preface'] : [id]; // 서문 벽은 컴퓨터 벽에 붙어 함께 움직인다
     (this._wallMeshes || []).forEach((g) => { if (want.includes(g.userData.movable)) out.push(g); });
     if (this.introGroup) this.introGroup.children.forEach((o) => { if (want.includes(o.userData.movable)) out.push(o); });
     return out;
-  }
-
-  _movableBoxes() {
-    const boxes = new Map();
-    const add = (o) => {
-      const id = o.userData.movable;
-      const b = new THREE.Box3().setFromObject(o);
-      boxes.set(id, boxes.has(id) ? boxes.get(id).union(b) : b);
-    };
-    (this._wallMeshes || []).forEach(add);
-    if (this.introGroup) this.introGroup.children.forEach((o) => { if (o.userData.movable) add(o); });
-    return boxes;
   }
 
   _isTopView() {
@@ -238,48 +229,146 @@ export class PosterWall3D {
     const el = this.renderer.domElement;
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
     const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
-    const floorPoint = (e) => {
+    // 커서 아래, 높이 y(m)인 수평면 위의 점(mm). 위에서 보면 원근 때문에 벽 윗면과 바닥이 어긋나 보여서,
+    // 물체를 고를 때는 바닥·테이블 높이·벽 높이 세 면에서 모두 재 보고, 손잡이는 손잡이가 그려진 높이에서 잰다.
+    const floorPoint = (e, y = 0) => {
       const r = el.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, this.camera);
-      return ray.ray.intersectPlane(floor, hit) ? hit.clone() : null;
+      floor.constant = -y;
+      return ray.ray.intersectPlane(floor, hit) ? { x: hit.x * 1000, z: hit.z * 1000 } : null; // mm
     };
-    const PAD = 0.3;
-    const pickId = (p) => {
+    const PICK_YS = [0, 0.9, 2.5];
+    const PAD = 300, GRAB = 400; // 윤곽 둘레 여유, 손잡이를 잡는 거리(mm)
+    const items = () => (this.getItems ? this.getItems() : []);
+    const selected = () => items().find((i) => i.id === this._selId) || null;
+    const pickItem = (e) => {
+      const ps = PICK_YS.map((y) => floorPoint(e, y)).filter(Boolean);
       let best = null, bestArea = Infinity;
-      this._movableBoxes().forEach((b, id) => {
-        if (p.x < b.min.x - PAD || p.x > b.max.x + PAD || p.z < b.min.z - PAD || p.z > b.max.z + PAD) return;
-        const area = (b.max.x - b.min.x + 2 * PAD) * (b.max.z - b.min.z + 2 * PAD);
-        if (area < bestArea) { bestArea = area; best = id; }
+      items().forEach((it) => {
+        const [x1, x2, z1, z2] = it.rect;
+        if (!ps.some((p) => p.x >= x1 - PAD && p.x <= x2 + PAD && p.z >= z1 - PAD && p.z <= z2 + PAD)) return;
+        const area = (x2 - x1 + 2 * PAD) * (z2 - z1 + 2 * PAD);
+        if (area < bestArea) { bestArea = area; best = it; }
       });
       return best;
     };
-    const snap = (m) => Math.round((m * 1000) / SNAP_MM) * SNAP_MM;
+    // 손잡이 자리: 움직이는 변의 가운데.
+    const handlePos = (rect, edge) => {
+      const [x1, x2, z1, z2] = rect, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
+      return [[x1, mz], [x2, mz], [mx, z1], [mx, z2]][edge];
+    };
+    const pickHandle = (e) => {
+      const it = selected(), p = floorPoint(e, Y); if (!it || !p) return null;
+      let best = null, bestD = GRAB;
+      it.handles.forEach((h) => {
+        const [hx, hz] = handlePos(it.rect, h.edge), dd = Math.hypot(p.x - hx, p.z - hz);
+        if (dd < bestD) { bestD = dd; best = h; }
+      });
+      return best ? { item: it, handle: best } : null;
+    };
+    const axisOf = (edge) => (edge < 2 ? 'x' : 'z');
+    // 손잡이를 d(mm) 끌었을 때 바뀔 윤곽.
+    const previewRect = (rect, h, d) => {
+      const r = rect.slice();
+      r[h.edge] += d;
+      if (h.sym) r[h.edge ^ 1] -= d;
+      return r;
+    };
+
+    // 선택 표시(윤곽선 + 손잡이). 다른 물체에 가리지 않게 맨 위에 그린다.
+    const sel = this._selGroup = new THREE.Group();
+    this.scene.add(sel);
+    const ACCENT = 0xe8734a;
+    const lineMat = new THREE.LineBasicMaterial({ color: ACCENT, depthTest: false, transparent: true });
+    const handleMat = new THREE.MeshBasicMaterial({ color: ACCENT, depthTest: false, transparent: true });
+    const handleEdgeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true });
+    const Y = 3.0; // 벽(2.5m) 위
+    const draw = (it, rect) => {
+      sel.children.slice().forEach((c) => { sel.remove(c); if (c.geometry) c.geometry.dispose(); });
+      sel.position.set(0, 0, 0);
+      if (!it) return;
+      const m = 60; // 윤곽선을 물체보다 60mm 밖에
+      const [x1, x2, z1, z2] = rect.map((v, i) => (v + (i % 2 ? m : -m)) / 1000);
+      const g = new THREE.BufferGeometry().setFromPoints([[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]].map(([x, z]) => new THREE.Vector3(x, Y, z)));
+      const line = new THREE.Line(g, lineMat); line.renderOrder = 998; sel.add(line);
+      it.handles.forEach((h) => {
+        const [hx, hz] = handlePos(rect, h.edge);
+        [[0.34, handleEdgeMat, 999], [0.26, handleMat, 1000]].forEach(([sz, mat, ord]) => {
+          const q = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), mat);
+          q.rotation.x = -Math.PI / 2; q.position.set(hx / 1000, Y + 0.01, hz / 1000); q.renderOrder = ord;
+          sel.add(q);
+        });
+      });
+    };
+
+    // 고른 물체 이름·크기(위 가운데)와 끄는 동안의 크기(커서 옆) 표시.
+    const host = this.container;
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    const chip = document.createElement('div'); chip.className = 'sel-chip'; chip.hidden = true; host.appendChild(chip);
+    const tip = document.createElement('div'); tip.className = 'size-tip'; tip.hidden = true; host.appendChild(tip);
+    const cm = (mm) => Math.round(mm / 10).toLocaleString('en-US');
+    const showChip = (it) => {
+      chip.hidden = !it;
+      if (!it) return;
+      chip.innerHTML = `<b>${it.label}</b> ${it.size}<span>${it.movable ? '가운데를 끌면 이동 · ' : ''}주황 손잡이를 끌면 크기 조절(1cm 단위) · Esc 해제</span>`;
+    };
+
+    this.refreshSelection = () => { const it = selected(); if (!it) this._selId = null; draw(it, it && it.rect); showChip(it); };
+    this.clearSelection = () => { this._selId = null; this.refreshSelection(); };
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this._selId && !this._drag) this.clearSelection(); });
+
+    const snap = (mm, step) => Math.round(mm / step) * step;
 
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !this._isTopView() || this.realRender.active) return;
-      const p = floorPoint(e); if (!p) return;
-      const id = pickId(p); if (!id) return;
-      const objs = this._movableObjects(id);
-      this._drag = { id, start: p, objs, orig: objs.map((o) => o.position.clone()), dx: 0, dz: 0 };
+      const h = pickHandle(e);
+      if (h) {
+        this._drag = { mode: 'resize', ...h, start: floorPoint(e, Y), d: 0 };
+      } else {
+        const it = pickItem(e), p = floorPoint(e);
+        if (!it) { if (this._selId) this.clearSelection(); return; } // 빈 바닥 — 고른 것을 풀고 화면 이동은 그대로
+        this._selId = it.id; this.refreshSelection();
+        if (it.movable) {
+          const objs = this._movableObjects(it.id);
+          this._drag = { mode: 'move', id: it.id, start: p, objs, orig: objs.map((o) => o.position.clone()), dx: 0, dz: 0 };
+        } else {
+          this._drag = { mode: 'select' };
+        }
+      }
       this.controls.enabled = false;
       el.setPointerCapture(e.pointerId);
-      el.style.cursor = 'grabbing';
       e.stopImmediatePropagation(); e.preventDefault(); // 화면 회전(OrbitControls)이 같이 시작되지 않게
     }, true);
 
     el.addEventListener('pointermove', (e) => {
       const d = this._drag;
       if (!d) {
-        if (e.buttons || !this._isTopView() || this.realRender.active) { if (el.style.cursor === 'move') el.style.cursor = ''; return; }
-        const p = floorPoint(e);
-        el.style.cursor = p && pickId(p) ? 'move' : '';
+        if (e.buttons || !this._isTopView() || this.realRender.active) { el.style.cursor = ''; return; }
+        const h = pickHandle(e);
+        if (h) { el.style.cursor = axisOf(h.handle.edge) === 'x' ? 'ew-resize' : 'ns-resize'; return; }
+        const it = pickItem(e);
+        el.style.cursor = it ? (it.movable ? 'move' : 'pointer') : '';
         return;
       }
-      const p = floorPoint(e); if (!p) return;
-      d.dx = snap(p.x - d.start.x); d.dz = snap(p.z - d.start.z);
-      d.objs.forEach((o, i) => o.position.set(d.orig[i].x + d.dx / 1000, d.orig[i].y, d.orig[i].z + d.dz / 1000));
-      if (this.onDragMove) this.onDragMove(d.id, d.dx, d.dz);
+      const p = floorPoint(e, d.mode === 'resize' ? Y : 0); if (!p) return;
+      if (d.mode === 'move') {
+        el.style.cursor = 'grabbing';
+        d.dx = snap(p.x - d.start.x, SNAP_MM); d.dz = snap(p.z - d.start.z, SNAP_MM);
+        d.objs.forEach((o, i) => o.position.set(d.orig[i].x + d.dx / 1000, d.orig[i].y, d.orig[i].z + d.dz / 1000));
+        sel.position.set(d.dx / 1000, 0, d.dz / 1000);
+        if (this.onDragMove) this.onDragMove(d.id, d.dx, d.dz);
+      } else if (d.mode === 'resize') {
+        const ax = axisOf(d.handle.edge);
+        d.d = snap(p[ax] - d.start[ax], SIZE_SNAP_MM);
+        const r = previewRect(d.item.rect, d.handle, d.d);
+        draw(d.item, r);
+        const size = ax === 'x' ? r[1] - r[0] : r[3] - r[2];
+        const box = host.getBoundingClientRect();
+        tip.hidden = false;
+        tip.textContent = `${d.item.label} ${cm(size)} cm`;
+        tip.style.left = `${e.clientX - box.left + 16}px`; tip.style.top = `${e.clientY - box.top + 14}px`;
+      }
     });
 
     const end = (e) => {
@@ -287,8 +376,11 @@ export class PosterWall3D {
       this._drag = null;
       this.controls.enabled = true;
       el.style.cursor = '';
+      tip.hidden = true;
       if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-      if ((d.dx || d.dz) && this.onMove) this.onMove(d.id, d.dx, d.dz);
+      if (d.mode === 'move' && (d.dx || d.dz) && this.onMove) this.onMove(d.id, d.dx, d.dz);
+      if (d.mode === 'resize' && d.d) { d.handle.apply(d.d); if (this.onResized) this.onResized(); }
+      this.refreshSelection(); // 다시 지은 뒤의 크기·자리로 윤곽선을 새로 그린다
     };
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
@@ -1031,6 +1123,7 @@ export class PosterWall3D {
   // ㄱ자 구조: Wall01(화이트월, z=2, x 10~25) + Wall02(x=10, z 2~9) + 통로(2m) + Wall03(x=10, z 11~19)
   // 안쪽(사람이 서는 곳)은 x>10, z>2 쪽(전면 창·하단 외벽 방향). "정면"=Wall01, "왼쪽"=Wall02, "오른쪽"=Wall03.
   goTo(preset) {
+    if (preset !== 'top' && this.clearSelection) this.clearSelection(); // 탑뷰를 떠나면 고른 것을 푼다
     const cx = ROOM_W / 2, cz = ROOM_D / 2;
     const ix = 13, iz = 11, iy = Math.hypot(ix, iz) + 0.5; // 수평 거리 = 높이 → 45도
     // Wall02·03 사이 통로(반투명 벽의 문) — 벽 길이·통로 폭 설정을 따라간다.

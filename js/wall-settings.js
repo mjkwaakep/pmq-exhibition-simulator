@@ -33,8 +33,6 @@ export function place() {
   W3.origin.x = BASE2.x + o3.dx; W3.origin.z = BASE2.z + W2.lengthMM + gapMM + o3.dz;
 }
 
-// 도록 테이블이 기준으로 삼는 Wall02·03 사이 문(통로 가운데)의 z — 벽을 옮겨도 테이블은 기본 자리 기준을 지킨다.
-export function baseDoorZMM() { return BASE2.z + W2.lengthMM + gapMM / 2; }
 
 function save() {
   if (VIEW_ONLY) return; // 보기 전용 링크에서는 저장하지 않는다

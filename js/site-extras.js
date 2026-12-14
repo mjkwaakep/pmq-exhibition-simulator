@@ -70,7 +70,7 @@ export function buildDimensions() {
   dim([cx, h2, z3s], [cx, h2, z3e], [0, 0.35, 0], named('Wall 03', L3));               // Wall 03 길이
   dim([cx, 0, z3e], [cx, h2, z3e], [0, 0, 0.3]);                 // Wall 02·03 높이
   const LD = WALL_D.lengthMM / 1000, hD = WALL_D.heightMM / 1000;
-  dim([cx, hD, z3e], [cx + LD, hD, z3e], [0, 0.35, 0], named('Wall D', LD));        // v2: Wall D 길이
+  const zD = WALL_D.zMM / 1000; dim([cx + 0.04, hD, zD], [cx + 0.04 + LD, hD, zD], [0, 0.35, 0], named('Wall D', LD));        // v2: Wall D 길이
   if (D - z3e > 0.01) dim([cx, h2, z3e], [cx, h2, D], [0, 0.35, 0], named('Infill', D - z3e)); // Wall03 끝 ↔ 하단 외벽 막음
 
   // 도록 테이블 (view-3d.js _buildProps 와 같은 값)

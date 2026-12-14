@@ -152,7 +152,7 @@ export class PosterWall3D {
       const x0 = w3.origin.x / 1000, zEnd = (w3.origin.z + w3.lengthMM) / 1000;
       const face = 0.04; // Wall03 패널 두께(80mm)의 절반 — Wall D를 패널 앞면에 딱 붙인다(패널을 뚫지 않게)
       const wallD = new THREE.Mesh(new THREE.BoxGeometry(dLen, dH, dT), white);
-      wallD.position.set(x0 + face + dLen / 2, dH / 2, zEnd - dT / 2);
+      wallD.position.set(x0 + face + dLen / 2, dH / 2, WALL_D.zMM / 1000 + dT / 2); // 기둥 윗면에 맞춰 기둥 옆면까지
       wallD.castShadow = true; wallD.receiveShadow = true;
       g.add(wallD);
 

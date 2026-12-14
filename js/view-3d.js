@@ -858,23 +858,14 @@ export class PosterWall3D {
         });
       });
     });
-    // 리플렛 테이블: 모서리를 크게 굴린 직사각형 기본 6,000 × 900mm(모서리 반경 350mm), 상판 높이는 도록 테이블과 같다.
+    // 리플렛 테이블: 직사각형 기본 6,000 × 600mm(모서리 둥글림 없음), 상판 높이는 도록 테이블과 같다.
     // 전면 창 쪽(Wall01 끝과 창 사이) 가운데에 창과 나란히 둔다.
     {
       const rx = ROOM_WIDTH_MM / 1000 - 1.95, rz = ROOM_DEPTH_MM / 1000 / 2;
       const rLen = ts.leafLen * MM2M, rWid = ts.leafWid * MM2M; // 길이(Z 방향), 폭(X 방향)
-      const rRad = Math.min(0.35, rWid / 2 - 0.001, rLen / 2 - 0.001); // 모서리 반경
       const hw = rWid / 2, hl = rLen / 2;
-      const sh = new THREE.Shape();
-      sh.moveTo(-hw + rRad, -hl);
-      sh.lineTo(hw - rRad, -hl); sh.absarc(hw - rRad, -hl + rRad, rRad, -Math.PI / 2, 0, false);
-      sh.lineTo(hw, hl - rRad); sh.absarc(hw - rRad, hl - rRad, rRad, 0, Math.PI / 2, false);
-      sh.lineTo(-hw + rRad, hl); sh.absarc(-hw + rRad, hl - rRad, rRad, Math.PI / 2, Math.PI, false);
-      sh.lineTo(-hw, -hl + rRad); sh.absarc(-hw + rRad, -hl + rRad, rRad, Math.PI, Math.PI * 1.5, false);
-      const rGeo = new THREE.ExtrudeGeometry(sh, { depth: tableThick, bevelEnabled: false, curveSegments: 24 });
-      rGeo.rotateX(Math.PI / 2); // 도형의 Y축 → 바닥의 Z축, 두께는 아래로
-      const rTop = new THREE.Mesh(rGeo, topMat);
-      rTop.position.set(rx, tableTopH, rz);
+      const rTop = new THREE.Mesh(new THREE.BoxGeometry(rWid, tableThick, rLen), topMat);
+      rTop.position.set(rx, tableTopH - tableThick / 2, rz);
       rTop.castShadow = true; rTop.receiveShadow = true;
       this.tablesGroup.add(rTop);
       [-1, 1].forEach((sx) => { [-1, 0, 1].forEach((sz) => {

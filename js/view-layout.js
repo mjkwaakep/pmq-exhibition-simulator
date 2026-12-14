@@ -5,7 +5,7 @@ import { GAP_MM, MARGIN, FACADE_W_MM, FACADE_H_MM, FACADE_PANES_MM, FACADE_FIN_G
 import { VIEW_ONLY } from './share.js';
 import { tableSettings } from './table-settings.js';
 import { getWallGap } from './wall-settings.js';
-import { BACK_FRAMES, BACK_FRAME_ANCHOR } from './view-3d.js';
+import { BACK_FRAMES, backFrameCenters } from './view-3d.js';
 import { loadWallImage } from './wall-image.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -160,15 +160,15 @@ function backCard(walls, scale) {
   const svg = el('svg', { width: wPx + 64, height: svgH, viewBox: `0 0 ${wPx + 64} ${svgH}` });
   const floorY = gy + hPx;
   const segs = [{ wall: w2, x0: 0 }, { wall: w3, x0: w2.lengthMM + gapMM }];
-  const border = 25, imgW = 841, imgH = 1189, gap = 1200, cy = 1350, step = imgW + border * 2 + gap;
+  const border = 25, imgW = 841, imgH = 1189, cy = 1350;
   segs.forEach(({ wall, x0 }) => {
     const sx = gx + x0 * scale, sw = wall.lengthMM * scale, sh = wall.heightMM * scale;
     el('rect', { x: sx, y: floorY - sh, width: sw, height: sh, fill: 'var(--wall-translucent)', stroke: 'var(--wall-stroke)', 'stroke-width': 1.5 }, svg);
     const name = el('text', { x: sx + sw / 2, y: floorY + 38, 'font-size': 10, 'text-anchor': 'middle', fill: 'var(--text-dim)' }, svg);
     name.textContent = wall.name;
-    const files = BACK_FRAMES[wall.id], anchor = BACK_FRAME_ANCHOR[wall.id], Lmm = wall.lengthMM;
+    const files = BACK_FRAMES[wall.id], centers = backFrameCenters(wall.lengthMM, files.length);
     files.forEach((file, i) => {
-      const cx = anchor.fromEnd ? Lmm - anchor.fromEnd * 1000 - (files.length - 1 - i) * step : anchor.fromStart * 1000 + i * step;
+      const cx = centers[i];
       const fx = gx + (x0 + cx) * scale, fy = floorY - cy * scale;
       const bw = (imgW + border * 2) * scale, bh = (imgH + border * 2) * scale;
       el('rect', { x: fx - bw / 2, y: fy - bh / 2, width: bw, height: bh, fill: '#2d2725' }, svg);

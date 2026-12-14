@@ -150,10 +150,28 @@ export class PosterWall3D {
       const w3 = WALLS[2];
       const dLen = WALL_D.lengthMM / 1000, dH = WALL_D.heightMM / 1000, dT = WALL_D.thickMM / 1000;
       const x0 = w3.origin.x / 1000, zEnd = (w3.origin.z + w3.lengthMM) / 1000;
+      const face = 0.04; // Wall03 패널 두께(80mm)의 절반 — Wall D를 패널 앞면에 딱 붙인다(패널을 뚫지 않게)
       const wallD = new THREE.Mesh(new THREE.BoxGeometry(dLen, dH, dT), white);
-      wallD.position.set(x0 + dLen / 2, dH / 2, zEnd - dT / 2);
+      wallD.position.set(x0 + face + dLen / 2, dH / 2, zEnd - dT / 2);
       wallD.castShadow = true; wallD.receiveShadow = true;
       g.add(wallD);
+
+      // Wall03 끝에서 하단 외벽까지 남는 틈(약 2,900)을 Wall03과 같은 반투명 골판으로 막는다(포스터 없음).
+      const fillLen = ROOM_DEPTH_MM / 1000 - zEnd;
+      if (fillLen > 0.01) {
+        const rib = makeRibTexture();
+        rib.repeat.set(Math.max(4, fillLen * 1000 / 120), 1);
+        const translucent = new THREE.MeshPhysicalMaterial({
+          color: 0xdcecf0, roughness: 0.28, metalness: 0, transmission: 0.68, thickness: 0.12, ior: 1.4,
+          transparent: true, opacity: 0.5, map: rib, side: THREE.DoubleSide,
+        });
+        const fH = w3.heightMM / 1000;
+        const fill = new THREE.Mesh(new THREE.BoxGeometry(fillLen, fH, 0.08), translucent);
+        fill.rotation.y = w3.rotationY; // Wall03과 같은 방향(로컬 X = 월드 +Z)
+        fill.position.set(x0, fH / 2, zEnd + fillLen / 2);
+        fill.castShadow = true; fill.receiveShadow = true;
+        g.add(fill);
+      }
     }
 
     // v2: LG StanbyME 27인치(27ART10) — 입구 안쪽. 둥근 받침 + 기둥 + 세로 화면(약 362 × 626mm, 화면 중심 높이 약 1,150mm).

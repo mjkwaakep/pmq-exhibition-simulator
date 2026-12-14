@@ -9,6 +9,7 @@ import { buildDimensions, buildFlow, buildSite, buildColumns, buildExitZones } f
 import { tableSettings, bookTableZs } from './table-settings.js';
 import { RealRender } from './render-pt.js';
 import { getOffset, SNAP_MM, SIZE_SNAP_MM } from './wall-positions.js';
+import { a1Layout } from './a1-grid.js';
 import { VIEW_ONLY } from './share.js';
 
 const MM2M = 0.001;
@@ -161,6 +162,20 @@ export class PosterWall3D {
       wallD.userData.movable = 'wallD';
       wallD.castShadow = true; wallD.receiveShadow = true;
       g.add(wallD);
+
+      // Wall D 전시장 쪽 면(-Z, 테이블 쪽)에 A1 격자(a1-grid.js). 끌면 벽과 함께 움직이도록 movable을 붙인다.
+      const xStart = x0 + face + oD.dx / 1000, faceZ = (WALL_D.zMM + oD.dz) / 1000;
+      const matte = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+      a1Layout().wallD.items.forEach((it) => {
+        const w = it.w / 1000, h = it.h / 1000, cx = xStart + (it.u + it.w / 2) / 1000, cy = (WALL_D.heightMM - it.vTop - it.h / 2) / 1000;
+        const back = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.02, h + 0.02), matte);
+        back.position.set(cx, cy, faceZ - 0.004); back.rotation.y = Math.PI; back.userData.movable = 'wallD';
+        g.add(back);
+        if (!it.poster) return;
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: loadTex(`posters/${it.poster.file}`), roughness: 0.75 }));
+        plane.position.set(cx, cy, faceZ - 0.006); plane.rotation.y = Math.PI; plane.userData.movable = 'wallD';
+        g.add(plane);
+      });
 
       // Wall03 끝에서 하단 외벽까지 남는 틈(약 2,900)을 Wall03과 같은 반투명 골판으로 막는다(포스터 없음).
       const fillLen = ROOM_DEPTH_MM / 1000 - zEnd;

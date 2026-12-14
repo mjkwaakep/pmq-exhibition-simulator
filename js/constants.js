@@ -71,7 +71,7 @@ export const WALLS = [
     origin: { x: CORNER.x, z: CORNER.z },
     rotationY: -Math.PI / 2,
     flip: true,
-    image: 'walls/wall02.png',
+    image: null, // v2: A1 격자(a1-grid.js)로 바꿈. 예전 7,000 기준 시안은 walls/wall02.png
     posterCount: 20,
   },
   {
@@ -87,7 +87,7 @@ export const WALLS = [
     origin: { x: CORNER.x, z: CORNER.z + 5500 + GAP_BETWEEN_TRANSLUCENT_MM },
     rotationY: -Math.PI / 2,
     flip: true,
-    image: 'walls/wall03.png',
+    image: null, // v2: A1 격자(a1-grid.js)로 바꿈. 예전 8,000 기준 시안은 walls/wall03.png
     posterCount: 25,
   },
 ];

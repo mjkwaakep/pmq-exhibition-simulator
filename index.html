@@ -15,7 +15,7 @@
       'three-mesh-bvh': './vendor/three-mesh-bvh.module.js', // 렌더(경로 추적)용
       'three/examples/jsm/postprocessing/Pass.js': './vendor/Pass.js',
     };
-    ['app', 'constants', 'pack', 'site-extras', 'table-settings', 'view-3d', 'view-layout', 'wall-image', 'wall-settings', 'wall-positions', 'share', 'i18n-en', 'render-pt'].forEach(function (n) {
+    ['app', 'constants', 'pack', 'site-extras', 'table-settings', 'view-3d', 'view-layout', 'wall-image', 'wall-settings', 'wall-positions', 'a1-grid', 'share', 'i18n-en', 'render-pt'].forEach(function (n) {
       imports['./js/' + n + '.js'] = './js/' + n + '.js?v=' + v;
     });
     var map = document.createElement('script');
@@ -111,6 +111,12 @@
       <button class="tbl-reset" id="btn-wall-reset">벽 크기 기본값으로 되돌리기</button>
       <div class="wall-shape-note edit-only">길이 × 높이와 통로 폭을 바꾸면 LAYOUT·3D에 바로 반영됩니다. 포스터 시안은 원래 크기 그대로 벽 시작점·바닥에 맞춰 두고, 벽이 작아지면 넘치는 부분이 잘립니다.</div>
       <div class="wall-shape-note">ㄱ자(L자) 구조 — 화이트월(Wall 01)에서 90도 꺾여 반투명벽 두 장(Wall 02·03)이 통로를 사이에 두고 같은 직선으로 이어짐</div>
+    </section>
+
+    <section class="ctrl-group">
+      <div class="ctrl-label">A1 POSTERS <em class="ctrl-sub">Wall 02 · 03 · D</em></div>
+      <table class="wall-table" id="a1-count"></table>
+      <div class="wall-shape-note">A1 594 × 841mm · 2단 · 가로·위아래 간격 100 · 양 끝 여백 150 이상(남는 길이는 양 끝에 고르게) · 두 단 가운데 높이 1,350. 벽 길이를 바꾸면 장수가 다시 계산됩니다.</div>
     </section>
 
     <section class="ctrl-group">

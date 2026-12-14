@@ -6,6 +6,7 @@ import { tableSettings, TABLE_LIMITS, setTableValue, resetTableSettings, bookTab
 import { VIEW_ONLY, VIEW_PARAMS, makeViewLink } from './share.js';
 import { translateToEnglish } from './i18n-en.js';
 import { WALL_HEIGHT_LIMITS, getWallGap, setWallHeight, setWallLength, setWallGap, resetWallSizes, place, getWallSizes, restoreWallSizes } from './wall-settings.js';
+import { setA1Pool, a1Layout, A1_WALL_IDS } from './a1-grid.js';
 import { MOVABLE, getOffset, getOffsets, setOffset, resetOffsets, replaceOffsets, setWallDLength, resetWallDLength, getExtraSizes } from './wall-positions.js';
 
 const state = {
@@ -27,8 +28,23 @@ function recompute() {
   state.layout = buildLayout({ perWallCounts: state.perWallCounts, pool: state.pool, seed: state.seed });
   // 시안 이미지가 지정된 벽은 자동 배치 결과를 쓰지 않는다(이미지를 그대로 표시).
   state.layout.walls.forEach((entry) => { if (entry.wall.image) entry.items = []; });
+  // v2: Wall 02·03은 A1 격자(a1-grid.js) — Wall D 격자는 view-3d.js가 직접 그린다.
+  const a1 = a1Layout();
+  state.layout.walls.forEach((entry) => { if (a1[entry.wall.id]) entry.items = a1[entry.wall.id].items; });
+  updateA1Count(a1);
   updateCountUI();
   renderActiveView();
+}
+
+const A1_NAMES = { wall02: 'Wall 02', wall03: 'Wall 03', wallD: 'Wall D' };
+function updateA1Count(a1) {
+  const el = document.getElementById('a1-count');
+  if (!el) return;
+  const fmt = (mm) => Math.round(mm).toLocaleString('en-US');
+  const len = (id) => (id === 'wallD' ? WALL_D.lengthMM : WALLS.find((w) => w.id === id).lengthMM);
+  const total = A1_WALL_IDS.reduce((s, id) => s + a1[id].count, 0);
+  el.innerHTML = A1_WALL_IDS.map((id) => `<tr><td>${A1_NAMES[id]} <em>${fmt(len(id))}mm · ${a1[id].perRow}장 × ${a1[id].rows}단</em></td><td>${a1[id].count}장</td></tr>`).join('')
+    + `<tr class="total-row"><td>TOTAL</td><td>${total}장</td></tr>`;
 }
 
 function updateCountUI() {
@@ -562,7 +578,7 @@ function wireViewOnly() {
 
 async function main() {
   // 모든 벽이 시안 이미지로 고정돼 있으면 자동 배치용 컨트롤(수량·간격·랜덤)은 숨긴다.
-  if (WALLS.every((w) => w.image)) {
+  if (WALLS.every((w) => w.image || A1_WALL_IDS.includes(w.id))) { // v2: Wall 02·03은 A1 격자
     document.querySelectorAll('[data-auto-layout]').forEach((n) => { n.hidden = true; });
   }
   buildCountPanel();
@@ -578,6 +594,7 @@ async function main() {
   if (!VIEW_ONLY) wireUndo();
   updateSpaceRows();
   await loadPool();
+  setA1Pool(state.pool);
 
   // 기본값: 3벽 모두 "꽉 채우기" 결과로 시작 (레퍼런스처럼 A0/A1/A2가 고르게 섞여 촘촘하게 채워짐)
   WALLS.forEach((wall) => {

@@ -230,3 +230,4 @@ body.view-only .toggle-row:has(input:checked) { border-color: var(--accent-2); c
 .sel-chip span { color: #9aa0a8; margin-left: 10px; font-size: 11px; }
 .size-tip { position: absolute; z-index: 6; pointer-events: none; background: var(--accent); color: #fff;
   font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ctrl-label .ctrl-sub { font-style: normal; color: var(--text-dim); margin-left: 6px; font-weight: 400; }

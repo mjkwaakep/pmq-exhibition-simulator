@@ -23,13 +23,13 @@ export function a1PerRow(lengthMM) {
 }
 
 // 포스터를 걸 수 있는 '보이는 면' — [시작, 끝](벽 시작점 기준 mm).
-//   Wall 02: Wall 01 앞면(패널 두께 80의 절반)부터 통로까지
+//   Wall 02: Wall 01 앞면(패널 두께 80의 절반)부터 통로까지 — Wall01에서 띄워 놓았으면 벽 전체
 //   Wall 03: 통로부터, 끝에 이어진 반투명 막음 벽을 지나 Wall D 앞면까지(같은 면이라 한 벽으로 보인다)
 const PANEL_HALF = 40;
 function spanOf(id) {
   if (id === 'wallD') return [0, WALL_D.lengthMM];
   const w = WALLS.find((x) => x.id === id);
-  if (id === 'wall02') return [PANEL_HALF, w.lengthMM];
+  if (id === 'wall02') return [Math.max(0, WALLS[0].origin.z + PANEL_HALF - w.origin.z), w.lengthMM];
   const end = w.origin.z + w.lengthMM;
   const dFace = Math.min(ROOM_DEPTH_MM, WALL_D.zMM + getOffset('wallD').dz);
   return [0, w.lengthMM + Math.max(0, dFace - end)];

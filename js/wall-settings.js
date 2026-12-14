@@ -17,13 +17,13 @@ export const WALL_GAP_LIMITS = [0, 5000];
 
 const DEFAULT_H = Object.fromEntries(WALLS.map((w) => [w.id, w.heightMM]));
 const DEFAULT_L = Object.fromEntries(WALLS.map((w) => [w.id, w.lengthMM]));
-const HEIGHT_KEY = 'pmq-wall-heights-v2', LENGTH_KEY = 'pmq-wall-lengths-v3'; // v3: 통로 위치를 옮겨(Wall02 5,720) 예전 저장값은 읽지 않는다
+const HEIGHT_KEY = 'pmq-wall-heights-v2', LENGTH_KEY = 'pmq-wall-lengths-v4'; // v4: Wall02를 Wall01에서 100 띄우고 통로 1,900(Wall02 5,680) — 예전 저장값은 읽지 않는다
 let gapMM = GAP_BETWEEN_TRANSLUCENT_MM;
 
 const num = (value, fallback) => { const n = Math.round(Number(value)); return Number.isFinite(n) ? n : fallback; };
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
-// Wall02 + 통로 + Wall03이 코너에서 하단 외벽까지(방 깊이)를 넘지 않게 한다.
-const legRoom = () => ROOM_DEPTH_MM - BASE1.z;
+// Wall02 + 통로 + Wall03이 Wall02 시작점(Wall01에서 100 띄운 자리)에서 하단 외벽까지를 넘지 않게 한다.
+const legRoom = () => ROOM_DEPTH_MM - BASE2.z;
 
 // 벽 시작점을 다시 잡는다 — 기본 자리(Wall03은 Wall02 끝 + 통로) + 옮긴 양.
 export function place() {

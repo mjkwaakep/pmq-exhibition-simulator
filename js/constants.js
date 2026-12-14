@@ -31,7 +31,10 @@ export const ROOM_DEPTH_MM = 20000;  // 깊이(Z) — 원본 도면의 C–D 기
 // 각 벽의 image는 인디자인 포스터 월 시안을 그대로 내보낸 입면 이미지(벽 안쪽에서
 // 정면으로 바라본 모습). image가 있으면 자동 패킹 대신 이 이미지를 벽에 그대로 붙인다.
 // posterCount는 그 시안에 들어간 포스터 수(표시용).
-export const GAP_BETWEEN_TRANSLUCENT_MM = 2000; // v2(홍콩 피드백): 두 공간이 서로 보이게 통로를 1,400 → 2,000으로 넓힘
+export const GAP_BETWEEN_TRANSLUCENT_MM = 1900; // v2(홍콩 피드백): 1,400 → 2,000으로 넓혔다가, Wall02를 Wall01에서 100 띄우면서 1,900
+// v2: Wall02를 Wall01 앞면(패널 두께 80의 절반 = 40)에서 100 띄운다 → 코너에서 140 떨어져 시작. Wall03 자리는 그대로.
+export const WALL02_CLEAR_MM = 100;
+const WALL02_START = 40 + WALL02_CLEAR_MM;
 
 // 좌표계: X-Z 바닥 평면(mm), Y 위. 왼쪽 외벽 = x:0, 상단 외벽 = z:0,
 // 하단 외벽 = z:ROOM_DEPTH_MM, 전면 창 = x:ROOM_WIDTH_MM.
@@ -63,12 +66,12 @@ export const WALLS = [
     id: 'wall02',
     name: 'Wall 02',
     shortLabel: '반투명벽 1',
-    lengthMM: 5720,                  // v2: 7,000 → 5,720(통로를 Wall D 쪽으로 220 옮겨 두 벽의 보이는 면을 같게)
+    lengthMM: 5680,                  // v2: 7,000 → 5,720(통로를 Wall D 쪽으로 220) → 5,680(Wall01에서 100 띄우고 통로 1,900 — 보이는 면 5,680은 그대로)
     imageLengthMM: 7000,
     heightMM: TRANSLUCENT_WALL_HEIGHT_MM,
     imageHeightMM: TRANSLUCENT_WALL_HEIGHT_MM,
     material: 'translucent',
-    origin: { x: CORNER.x, z: CORNER.z },
+    origin: { x: CORNER.x, z: CORNER.z + WALL02_START },
     rotationY: -Math.PI / 2,
     flip: true,
     image: null, // v2: A1 격자(a1-grid.js)로 바꿈. 예전 7,000 기준 시안은 walls/wall02.png
@@ -84,7 +87,7 @@ export const WALLS = [
     imageHeightMM: TRANSLUCENT_WALL_HEIGHT_MM,
     material: 'translucent',
     // Wall02 끝(코너에서 7000mm)에서 통로 1400mm를 건너 이어짐
-    origin: { x: CORNER.x, z: CORNER.z + 5720 + GAP_BETWEEN_TRANSLUCENT_MM },
+    origin: { x: CORNER.x, z: CORNER.z + WALL02_START + 5680 + GAP_BETWEEN_TRANSLUCENT_MM }, // = 코너 + 7,720(예전과 같은 자리)
     rotationY: -Math.PI / 2,
     flip: true,
     image: null, // v2: A1 격자(a1-grid.js)로 바꿈. 예전 8,000 기준 시안은 walls/wall03.png
